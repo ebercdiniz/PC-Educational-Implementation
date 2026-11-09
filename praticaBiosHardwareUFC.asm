@@ -563,10 +563,11 @@ ROS_CHECKSUM	ENDP
 ;	VOLTA AO NOSSO CÓDIGO
 ;--------------------------------------------------------
 	STI				;ativa interrupcoes novamente
-	mov ax,0000h
-	mov ss,ax
-	mov ds,ax
-	mov sp,0030h
+	mov ax,0030h
+	mov ss,ax			;localizacao do SS no 5160 0300h
+	mov ax,0040h
+	mov ds,ax			;localizacao do DS no 5160 0400h
+	mov sp,0100h
 
 loop_principal:
     nop

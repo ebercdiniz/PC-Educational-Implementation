@@ -565,14 +565,15 @@ praticaBiosHardwareUFC.asm
                                 ;	VOLTA AO NOSSO CÓDIGO
                                 ;--------------------------------------------------------
 000F00FA  FB                    	STI				;ativa interrupcoes novamente
-000F00FB  B80000                	mov ax,0000h
-000F00FE  8ED0                  	mov ss,ax
-000F0100  8ED8                  	mov ds,ax
-000F0102  BC3000                	mov sp,0030h
+000F00FB  B83000                	mov ax,0030h
+000F00FE  8ED0                  	mov ss,ax			;localizacao do SS no 5160 0300h
+000F0100  B84000                	mov ax,0040h
+000F0103  8ED8                  	mov ds,ax			;localizacao do DS no 5160 0400h
+000F0105  BC0001                	mov sp,0100h
 
-000F0105                        loop_principal:
-000F0105  90                        nop
-000F0106  EBFD                      jmp     loop_principal
+000F0108                        loop_principal:
+000F0108  90                        nop
+000F0109  EBFD                      jmp     loop_principal
 
 
                                 org 0FFFF0h
@@ -727,7 +728,7 @@ inicio . . . . . . . . . . . . .        L Near         FFFF0h PRATICABIOSHARDWAR
 init_8251  . . . . . . . . . . .        L Near         F0000h PRATICABIOSHARDWAREUFC_TEXT 
 init_8253  . . . . . . . . . . .        L Near         F005Bh PRATICABIOSHARDWAREUFC_TEXT 
 init_bios  . . . . . . . . . . .        L Near         F0000h PRATICABIOSHARDWAREUFC_TEXT 
-loop_principal . . . . . . . . .        L Near         F0105h PRATICABIOSHARDWAREUFC_TEXT 
+loop_principal . . . . . . . . .        L Near         F0108h PRATICABIOSHARDWAREUFC_TEXT 
 uart_int . . . . . . . . . . . .        L Near         E0000h PRATICABIOSHARDWAREUFC_TEXT 
 
-praticaBiosHardwareUFC.asm: 585 lines, 2 passes, 0 ms, 2 warnings, 1 errors
+praticaBiosHardwareUFC.asm: 586 lines, 2 passes, 0 ms, 2 warnings, 1 errors
