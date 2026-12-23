@@ -213,12 +213,7 @@ XXDATA		ENDS
 
 .CODE
 
-;----------------------------------------
-;	DATA DEFINITIONS		:
-;----------------------------------------
 
-C1	DW	C11		; RETURN ADDRESS
-;C2	DW	C24		; RETURN ADDRESS FOR DUMMY STACK
 
 
 ORG 0E0000h
@@ -234,6 +229,17 @@ uart_int:
 
 
 org 0F0000h
+
+;----------------------------------------
+;	DATA DEFINITIONS		:
+;----------------------------------------
+
+;C1	DW	OFFSET	C11	; RETURN ADDRESS
+C1	DW	00DEh		; RETURN ADDRESS
+CHKSUM1	DB	03Ah
+CHKSUM2	DB	0D4h
+;C2	DW	C24		; RETURN ADDRESS FOR DUMMY STACK
+
 
 init_bios:
 
@@ -254,11 +260,11 @@ init_8251:
     ;D2	RxE	0	Receiver disabled
     ;D1	DTR	0	DTR inactive
     ;D0	TxEN	0	Transmitter disabled
-    mov al,40h
+    mov al,00h
     out 12h,al
-    mov al,40h
+    mov al,00h
     out 12h,al
-    mov al,40h
+    mov al,00h
     out 12h,al
     mov al,40h
     out 12h,al
@@ -296,6 +302,14 @@ init_8251:
     ; Comando word
     mov al,15h
     out 12h,al
+
+    ;setando RxRDY para int24h
+    mov si,0000h
+    mov ax, UART_OFFSET
+    mov [si+90h], ax
+    mov ax, UART_SEGMENT
+    mov [si+92h], ax
+;    sti
 
 
 
@@ -444,13 +458,6 @@ OUT 40H, AL
 MOV AL, 00H       ; Byte alto
 OUT 40H, AL
 
-;setando RxRDY para int24h
-    mov si,0000h
-    mov ax, UART_OFFSET
-    mov [si+90h], ax
-    mov ax, UART_SEGMENT
-    mov [si+92h], ax
-    sti
 
 
 RESET	LABEL	FAR
@@ -519,13 +526,16 @@ C10:
 					; ROM ADDRESS
 	CLD				; SET DIRECTION FLAG TO INC.
 ;	ASSUME	SS:CODE
-	MOV	BX,0E000H		; SETUP STARTING ROS ADDR
+	MOV	BX,00000H		; SETUP STARTING ROS ADDR
 ;	MOV	SP,OFFSET C1		; SETUP RETURN ADDRESS
-	MOV	SP,0FFFFh		; SETUP RETURN ADDRESS
+	MOV	SP,0000h		; SETUP RETURN ADDRESS C11. MAS APENAS APONTA PARA ONDE ESTÁ C11. SE 
+					; USASSE 00DBh O PONTO DA MEMÓRIA É QUE SERIA F00DBh, QUE TEM O OPCODE 
+					; 75EE (JNE	ERR01). ENTÃO O PROGRAMA APONTA PRA F75EE QUE NÃO TEM NADA
+					; E GERA ERRO
 
 	JMP	ROS_CHECKSUM
 C11:	JNE	ERR01			; HALT SYSTEM IF ERROR
-
+	JMP	CHECKSUM_DONE
 
 ;--------------------------------------------------------
 ;	TIMER 1 FUNCTIONS OK. WRITE/READ THE CURRENT	:
@@ -537,37 +547,58 @@ C11:	JNE	ERR01			; HALT SYSTEM IF ERROR
 ;	ROS CHECKSUM SUBROUTINE 	:
 ;----------------------------------------
 ROS_CHECKSUM	PROC	NEAR		; NEXT_ROS_MODULE
-	MOV	CX,0fffh 		; NUMBER OF BYTES TO ADD
+	MOV	CX,0000h 		; NUMBER OF BYTES TO ADD. FAZER 64KBYTES DE RAM
 ROS_CHECKSUM_CNT:			; ENTRY FOR OPTIONAL ROS TEST
 	XOR	AL,AL
 C26:
 	ADD	AL,DS:[BX]		;CHECA OS ÚLTIMOS 64KBYTES DA MEMORIA
 	INC	BX			; POINT TO NEXT BYTE
 	LOOP	C26			; ADD ALL BYTES IN ROS MODULE
+	SUB	AL,CS:[0002h]		; CHECKSUM DA NOSSA EEPROM É 9AH. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
+	SUB	AL,CS:[0002h]		; CHECKSUM DA NOSSA EEPROM É 9AH. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
 	OR	AL,AL			; SUM = 0?
-	RET
+	JNE	ERR01			; HALT SYSTEM IF ERROR
 
-	MOV AX,0E000H			; APONTANDO DS PARA E0000H
-	MOV DS,AX
-	MOV	CX,0fffh 		; NUMBER OF BYTES TO ADD
+	MOV 	BX,0E000H		; APONTANDO DS PARA E0000H
+	MOV 	DS,BX
+	MOV	BX,00000H		; SETUP STARTING ROS ADDR
+	MOV	CX,0000h 		; NUMBER OF BYTES TO ADD. FAZER 64KBYTES DE RAM
+
 C26a:
 	ADD	AL,DS:[BX]		;CHECA OS PRIMEIROS 64KBYTES DA MEMORIA
 	INC	BX			; POINT TO NEXT BYTE
 	LOOP	C26a			; ADD ALL BYTES IN ROS MODULE
+	SUB	AL,CS:[0003h]		; CHECKSUM DA NOSSA EEPROM É 9AH. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
 	OR	AL,AL			; SUM = 0?
-	RET
+
+;	RET
+; ESTRANHAMENTE RET NÃO ESTÁ GERANDO O OPCODE C3H DIRETAMENTE. LOGO COLOCAMOS 3CH DIRETO
+	DB 0C3H
 
 ROS_CHECKSUM	ENDP
+
+
+;----------------------------------------
+;	MESSAGE AREA FOR POST		:
+;----------------------------------------
+E0	DB	'101',13,10
+E1	DB	' 201',13,10
+F3A	DB	'ROM',13,10
+F3C	DB	'1801',13,10
+D1	DB	'PAR CHK2',13
+D2	DB	'PAR CHK1',13
+D2A	DB	'?????',13,10
 
 ;--------------------------------------------------------
 ;	VOLTA AO NOSSO CÓDIGO
 ;--------------------------------------------------------
-	STI				;ativa interrupcoes novamente
+CHECKSUM_DONE:
 	mov ax,0030h
 	mov ss,ax			;localizacao do SS no 5160 0300h
 	mov ax,0040h
 	mov ds,ax			;localizacao do DS no 5160 0400h
 	mov sp,0100h
+	STI				;ativa interrupcoes novamente
 
 loop_principal:
     nop
