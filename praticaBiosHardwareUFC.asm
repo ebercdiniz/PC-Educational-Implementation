@@ -220,8 +220,6 @@ ORG 0E0000h
 uart_int:
     in  al,10h
     out 10h,al
-    mov ds:[bx],al 
-    add bx,2
    ;finaliza a interrupcao	
     mov al,20h          
     out 80h,al
@@ -236,8 +234,8 @@ org 0F0000h
 
 ;C1	DW	OFFSET	C11	; RETURN ADDRESS
 C1	DW	00DEh		; RETURN ADDRESS
-CHKSUM1	DB	03Ah
-CHKSUM2	DB	0D4h
+CHKSUM1	DB	0EAh
+CHKSUM2	DB	0F8h
 ;C2	DW	C24		; RETURN ADDRESS FOR DUMMY STACK
 
 
@@ -445,18 +443,18 @@ init_8253:
 ;D3–D1 (M2:M0)		Seleciona o modo de contagem.
 ;D0 (BCD)		0 seleciona contador binário; 1 seleciona contador BCD.
 
-; Configura Contador 0:
+; Configura Contador 2:
 ; Mode 3, binary, low byte followed by high byte
 
-MOV AL, 36H	  ; Contador 0 Modo 3(Onda quadrada), contador binário
+MOV AL, 0B6H	  ; Contador 0 Modo 3(Onda quadrada), contador binário
 OUT 46H, AL       ; Word de Controle
 
-;Carrega a contagem no Contador 0
+;Carrega a contagem no Contador 2
 MOV AL, 0CH      ; Byte baixo
-OUT 40H, AL
+OUT 44H, AL
 
 MOV AL, 00H       ; Byte alto
-OUT 40H, AL
+OUT 44H, AL
 
 
 
@@ -554,8 +552,8 @@ C26:
 	ADD	AL,DS:[BX]		;CHECA OS ÚLTIMOS 64KBYTES DA MEMORIA
 	INC	BX			; POINT TO NEXT BYTE
 	LOOP	C26			; ADD ALL BYTES IN ROS MODULE
-	SUB	AL,CS:[0002h]		; CHECKSUM DA NOSSA EEPROM É 9AH. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
-	SUB	AL,CS:[0002h]		; CHECKSUM DA NOSSA EEPROM É 9AH. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
+	SUB	AL,CS:[0002h]		; CHECKSUM F0000-FFFFF É C1H. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
+	SUB	AL,CS:[0002h]		; COLOCADO PORQUE C1H ESTÁ CONTIDA EM F0002 (MESMO SEGMENTO).
 	OR	AL,AL			; SUM = 0?
 	JNE	ERR01			; HALT SYSTEM IF ERROR
 
@@ -568,7 +566,7 @@ C26a:
 	ADD	AL,DS:[BX]		;CHECA OS PRIMEIROS 64KBYTES DA MEMORIA
 	INC	BX			; POINT TO NEXT BYTE
 	LOOP	C26a			; ADD ALL BYTES IN ROS MODULE
-	SUB	AL,CS:[0003h]		; CHECKSUM DA NOSSA EEPROM É 9AH. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
+	SUB	AL,CS:[0003h]		; CHECKSUM E0000-EFFFF É D4H. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
 	OR	AL,AL			; SUM = 0?
 
 ;	RET

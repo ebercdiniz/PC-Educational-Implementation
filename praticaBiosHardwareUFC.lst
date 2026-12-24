@@ -222,12 +222,10 @@ praticaBiosHardwareUFC.asm
 000E0000                        uart_int:
 000E0000  E410                      in  al,10h
 000E0002  E610                      out 10h,al
-000E0004  8807                      mov ds:[bx],al 
-000E0006  83C302                    add bx,2
                                    ;finaliza a interrupcao	
-000E0009  B020                      mov al,20h          
-000E000B  E680                      out 80h,al
-000E000D  CF                        iret
+000E0004  B020                      mov al,20h          
+000E0006  E680                      out 80h,al
+000E0008  CF                        iret
 
 
                                 org 0F0000h
@@ -238,8 +236,8 @@ praticaBiosHardwareUFC.asm
 
                                 ;C1	DW	OFFSET	C11	; RETURN ADDRESS
 000F0000  DE00                  C1	DW	00DEh		; RETURN ADDRESS
-000F0002  3A                    CHKSUM1	DB	03Ah
-000F0003  D4                    CHKSUM2	DB	0D4h
+000F0002  EA                    CHKSUM1	DB	0EAh
+000F0003  F8                    CHKSUM2	DB	0F8h
                                 ;C2	DW	C24		; RETURN ADDRESS FOR DUMMY STACK
 
 
@@ -447,18 +445,18 @@ praticaBiosHardwareUFC.asm
                                 ;D3–D1 (M2:M0)		Seleciona o modo de contagem.
                                 ;D0 (BCD)		0 seleciona contador binário; 1 seleciona contador BCD.
 
-                                ; Configura Contador 0:
+                                ; Configura Contador 2:
                                 ; Mode 3, binary, low byte followed by high byte
 
-000F0070  B036                  MOV AL, 36H	  ; Contador 0 Modo 3(Onda quadrada), contador binário
+000F0070  B0B6                  MOV AL, 0B6H	  ; Contador 0 Modo 3(Onda quadrada), contador binário
 000F0072  E646                  OUT 46H, AL       ; Word de Controle
 
-                                ;Carrega a contagem no Contador 0
+                                ;Carrega a contagem no Contador 2
 000F0074  B00C                  MOV AL, 0CH      ; Byte baixo
-000F0076  E640                  OUT 40H, AL
+000F0076  E644                  OUT 44H, AL
 
 000F0078  B000                  MOV AL, 00H       ; Byte alto
-000F007A  E640                  OUT 40H, AL
+000F007A  E644                  OUT 44H, AL
 
 
 
@@ -556,8 +554,8 @@ praticaBiosHardwareUFC.asm
 000F00E7  0207                  	ADD	AL,DS:[BX]		;CHECA OS ÚLTIMOS 64KBYTES DA MEMORIA
 000F00E9  43                    	INC	BX			; POINT TO NEXT BYTE
 000F00EA  E2FB                  	LOOP	C26			; ADD ALL BYTES IN ROS MODULE
-000F00EC  2E2A060200            	SUB	AL,CS:[0002h]		; CHECKSUM DA NOSSA EEPROM É 9AH. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
-000F00F1  2E2A060200            	SUB	AL,CS:[0002h]		; CHECKSUM DA NOSSA EEPROM É 9AH. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
+000F00EC  2E2A060200            	SUB	AL,CS:[0002h]		; CHECKSUM F0000-FFFFF É C1H. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
+000F00F1  2E2A060200            	SUB	AL,CS:[0002h]		; COLOCADO PORQUE C1H ESTÁ CONTIDA EM F0002 (MESMO SEGMENTO).
 000F00F6  0AC0                  	OR	AL,AL			; SUM = 0?
 000F00F8  75D4                  	JNE	ERR01			; HALT SYSTEM IF ERROR
 
@@ -570,7 +568,7 @@ praticaBiosHardwareUFC.asm
 000F0105  0207                  	ADD	AL,DS:[BX]		;CHECA OS PRIMEIROS 64KBYTES DA MEMORIA
 000F0107  43                    	INC	BX			; POINT TO NEXT BYTE
 000F0108  E2FB                  	LOOP	C26a			; ADD ALL BYTES IN ROS MODULE
-000F010A  2E2A060300            	SUB	AL,CS:[0003h]		; CHECKSUM DA NOSSA EEPROM É 9AH. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
+000F010A  2E2A060300            	SUB	AL,CS:[0003h]		; CHECKSUM E0000-EFFFF É D4H. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
 000F010F  0AC0                  	OR	AL,AL			; SUM = 0?
 
                                 ;	RET
@@ -772,4 +770,4 @@ init_bios  . . . . . . . . . . .        L Near         F0004h PRATICABIOSHARDWAR
 loop_principal . . . . . . . . .        L Near         F014Fh PRATICABIOSHARDWAREUFC_TEXT 
 uart_int . . . . . . . . . . . .        L Near         E0000h PRATICABIOSHARDWAREUFC_TEXT 
 
-praticaBiosHardwareUFC.asm: 617 lines, 2 passes, 0 ms, 2 warnings, 1 errors
+praticaBiosHardwareUFC.asm: 615 lines, 2 passes, 0 ms, 2 warnings, 1 errors
