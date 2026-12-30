@@ -282,28 +282,28 @@ praticaBiosHardwareUFC.asm
                                     ; VALIDAR FUNCAO E PARAMETROS FUNÇÃO 02 (AH)
 
 000E0041  80FC02                    CMP AH,02h
-000E0044  7403E92701                JNE DISCO_PARAM_INVALIDO
+000E0044  7403E91B01                JNE DISCO_PARAM_INVALIDO
 
 000E0049  3C01                      CMP AL,01h
-000E004B  7403E92001                JNE DISCO_PARAM_INVALIDO
+000E004B  7403E91401                JNE DISCO_PARAM_INVALIDO
 
 000E0050  80FA80                    CMP DL,80h
-000E0053  7403E91801                JNE DISCO_PARAM_INVALIDO
+000E0053  7403E90C01                JNE DISCO_PARAM_INVALIDO
 
 000E0058  80FE0F                    CMP DH,0Fh
-000E005B  7603E91001                JA  DISCO_PARAM_INVALIDO
+000E005B  7603E90401                JA  DISCO_PARAM_INVALIDO
 
 000E0060  8AC1                      MOV AL,CL
 000E0062  243F                      AND AL,3Fh
 
 000E0064  3C01                      CMP AL,01h
-000E0066  7303E90501                JB  DISCO_PARAM_INVALIDO
+000E0066  7303E9F900                JB  DISCO_PARAM_INVALIDO
 
 000E006B  3C20                      CMP AL,20h
-000E006D  7603E9FE00                JA  DISCO_PARAM_INVALIDO
+000E006D  7603E9F200                JA  DISCO_PARAM_INVALIDO
 
 000E0072  81FB00FE                  CMP BX,0FE00h
-000E0076  7603E9F500                JA  DISCO_PARAM_INVALIDO
+000E0076  7603E9E900                JA  DISCO_PARAM_INVALIDO
 
                                     ; PRESERVAR ENDERECO DE DESTINO E NUMERO DA CABECA
 
@@ -323,254 +323,243 @@ praticaBiosHardwareUFC.asm
 
 000E008A  4E                        DEC SI
 000E008B  75F8                      JNZ DISCO_AGUARDAR_OCIOSO
-000E008D  E9E500                    JMP DISCO_TEMPO_ESGOTADO
+000E008D  E9D900                    JMP DISCO_TEMPO_ESGOTADO
 
 
 000E0090                        DISCO_SELECIONAR:
 
-000E0090  BEFFFF                    MOV SI,0FFFFh
-
-000E0093                        DELAY_DEBUG_2:
-
-000E0093  4E                        DEC SI
-000E0094  75FD                      JNZ DELAY_DEBUG_2
 
                                     ; CONFIGURAR DISPOSITIVO MASTER E CABECA
 
-000E0096  BA0C01                    MOV DX,HF_DEVICE
-000E0099  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E009E  8AC3                      MOV AL,BL
-000E00A0  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E00A5  0CA0                      OR  AL,0A0h
-000E00A7  EE                        OUT DX,AL
+000E0090  BA0C01                    MOV DX,HF_DEVICE
+000E0093  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E0098  8AC3                      MOV AL,BL
+000E009A  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E009F  0CA0                      OR  AL,0A0h
+000E00A1  EE                        OUT DX,AL
 
                                     ; AGUARDAR A SELECAO DO DISPOSITIVO
 
-000E00A8  BA1C01                    MOV DX,HF_ALTSTAT
-000E00AB  EC                        IN AL,DX
-000E00AC  EC                        IN AL,DX
-000E00AD  EC                        IN AL,DX
-000E00AE  EC                        IN AL,DX
+000E00A2  BA1C01                    MOV DX,HF_ALTSTAT
+000E00A5  EC                        IN AL,DX
+000E00A6  EC                        IN AL,DX
+000E00A7  EC                        IN AL,DX
+000E00A8  EC                        IN AL,DX
 
                                     ; AGUARDAR O DISPOSITIVO SELECIONADO FICAR OCIOSO
 
-000E00AF  BA0E01                    MOV DX,HF_STATUS
-000E00B2  BEFFFF                    MOV SI,0FFFFh
+000E00A9  BA0E01                    MOV DX,HF_STATUS
+000E00AC  BEFFFF                    MOV SI,0FFFFh
 
 
-000E00B5                        DISCO_AGUARDAR_SELECAO:
+000E00AF                        DISCO_AGUARDAR_SELECAO:
 
-000E00B5  EC                        IN AL,DX
-000E00B6  A888                      TEST AL,HF_BUSY+HF_DRQ
-000E00B8  7406                      JZ DISCO_PARAMETROS
+000E00AF  EC                        IN AL,DX
+000E00B0  A888                      TEST AL,HF_BUSY+HF_DRQ
+000E00B2  7406                      JZ DISCO_PARAMETROS
 
-000E00BA  4E                        DEC SI
-000E00BB  75F8                      JNZ DISCO_AGUARDAR_SELECAO
-000E00BD  E9B500                    JMP DISCO_TEMPO_ESGOTADO
+000E00B4  4E                        DEC SI
+000E00B5  75F8                      JNZ DISCO_AGUARDAR_SELECAO
+000E00B7  E9AF00                    JMP DISCO_TEMPO_ESGOTADO
 
 
-000E00C0                        DISCO_PARAMETROS:
+000E00BA                        DISCO_PARAMETROS:
 
                                     ; NUMERO DE SETORES A SEREM LIDOS
 
-000E00C0  BA0401                    MOV DX,HF_COUNT
-000E00C3  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E00C8  B001                      MOV AL,01h
-000E00CA  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E00CF  EE                        OUT DX,AL
+000E00BA  BA0401                    MOV DX,HF_COUNT
+000E00BD  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E00C2  B001                      MOV AL,01h
+000E00C4  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E00C9  EE                        OUT DX,AL
 
                                     ; NUMERO DO SETOR
 
-000E00D0  BA0601                    MOV DX,HF_LBA_LOW
-000E00D3  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E00D8  8AC1                      MOV AL,CL
-000E00DA  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E00DF  243F                      AND AL,3Fh
-000E00E1  EE                        OUT DX,AL
+000E00CA  BA0601                    MOV DX,HF_LBA_LOW
+000E00CD  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E00D2  8AC1                      MOV AL,CL
+000E00D4  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E00D9  243F                      AND AL,3Fh
+000E00DB  EE                        OUT DX,AL
 
                                     ; BYTE BAIXO DO CILINDRO
 
-000E00E2  BA0801                    MOV DX,HF_LBA_MID
-000E00E5  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E00EA  8AC5                      MOV AL,CH
-000E00EC  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E00F1  EE                        OUT DX,AL
+000E00DC  BA0801                    MOV DX,HF_LBA_MID
+000E00DF  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E00E4  8AC5                      MOV AL,CH
+000E00E6  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E00EB  EE                        OUT DX,AL
 
                                     ; BYTE ALTO DO CILINDRO
 
-000E00F2  BA0A01                    MOV DX,HF_LBA_HIGH
-000E00F5  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E00FA  8AC1                      MOV AL,CL
-000E00FC  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E0101  D0C0                      ROL AL,1
-000E0103  D0C0                      ROL AL,1
-000E0105  2403                      AND AL,03h
-000E0107  EE                        OUT DX,AL
+000E00EC  BA0A01                    MOV DX,HF_LBA_HIGH
+000E00EF  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E00F4  8AC1                      MOV AL,CL
+000E00F6  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E00FB  D0C0                      ROL AL,1
+000E00FD  D0C0                      ROL AL,1
+000E00FF  2403                      AND AL,03h
+000E0101  EE                        OUT DX,AL
 
 
-000E0108  BEFFFF                    MOV SI,0FFFFh
 
-000E010B                        DELAY_DEBUG:
-
-000E010B  4E                        DEC SI
-000E010C  75FD                      JNZ DELAY_DEBUG
 
 
                                     ; EXECUTAR COMANDO DE LEITURA DE SETORES
 
-000E010E  BA0E01                    MOV DX,HF_COMMAND
-000E0111  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E0116  B020                      MOV AL,20h
-000E0118  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
-000E011D  EE                        OUT DX,AL
+000E0102  BA0E01                    MOV DX,HF_COMMAND
+000E0105  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E010A  B020                      MOV AL,20h
+000E010C  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+000E0111  EE                        OUT DX,AL
 
                                     ; AGUARDAR INICIO DO PROCESSAMENTO DO COMANDO
 
-000E011E  BA1C01                    MOV DX,HF_ALTSTAT
-000E0121  EC                        IN AL,DX
-000E0122  EC                        IN AL,DX
-000E0123  EC                        IN AL,DX
-000E0124  EC                        IN AL,DX
+000E0112  BA1C01                    MOV DX,HF_ALTSTAT
+000E0115  EC                        IN AL,DX
+000E0116  EC                        IN AL,DX
+000E0117  EC                        IN AL,DX
+000E0118  EC                        IN AL,DX
 
-000E0125  BA0E01                    MOV DX,HF_STATUS
-000E0128  BEFFFF                    MOV SI,0FFFFh
-
-
-000E012B                        DISCO_AGUARDAR_LEITURA:
-
-000E012B  EC                        IN AL,DX
-
-000E012C  A880                      TEST AL,HF_BUSY
-000E012E  7508                      JNZ DISCO_REPETIR_LEITURA
-
-000E0130  A821                      TEST AL,HF_ERR+HF_FAULT
-000E0132  7546                      JNZ DISCO_FALHA
-
-000E0134  A808                      TEST AL,HF_DRQ
-000E0136  7505                      JNZ DISCO_TRANSFERIR
+000E0119  BA0E01                    MOV DX,HF_STATUS
+000E011C  BEFFFF                    MOV SI,0FFFFh
 
 
-000E0138                        DISCO_REPETIR_LEITURA:
+000E011F                        DISCO_AGUARDAR_LEITURA:
 
-000E0138  4E                        DEC SI
-000E0139  75F0                      JNZ DISCO_AGUARDAR_LEITURA
-000E013B  EB38                      JMP DISCO_TEMPO_ESGOTADO
+000E011F  EC                        IN AL,DX
+
+000E0120  A880                      TEST AL,HF_BUSY
+000E0122  7508                      JNZ DISCO_REPETIR_LEITURA
+
+000E0124  A821                      TEST AL,HF_ERR+HF_FAULT
+000E0126  7546                      JNZ DISCO_FALHA
+
+000E0128  A808                      TEST AL,HF_DRQ
+000E012A  7505                      JNZ DISCO_TRANSFERIR
 
 
-000E013D                        DISCO_TRANSFERIR:
+000E012C                        DISCO_REPETIR_LEITURA:
+
+000E012C  4E                        DEC SI
+000E012D  75F0                      JNZ DISCO_AGUARDAR_LEITURA
+000E012F  EB38                      JMP DISCO_TEMPO_ESGOTADO
+
+
+000E0131                        DISCO_TRANSFERIR:
 
                                     ; TRANSFERIR 256 PALAVRAS PARA ES:DI
 
-000E013D  FC                        CLD
-000E013E  BA0001                    MOV DX,HF_DATA
-000E0141  B90001                    MOV CX,0100h
+000E0131  FC                        CLD
+000E0132  BA0001                    MOV DX,HF_DATA
+000E0135  B90001                    MOV CX,0100h
 
 
-000E0144                        DISCO_LER_DADOS:
+000E0138                        DISCO_LER_DADOS:
 
-000E0144  ED                        IN AX,DX
-000E0145  AB                        STOSW
-000E0146  E2FC                      LOOP DISCO_LER_DADOS
+000E0138  ED                        IN AX,DX
+000E0139  AB                        STOSW
+000E013A  E2FC                      LOOP DISCO_LER_DADOS
 
                                     ; VERIFICAR ESTADO FINAL DO DISPOSITIVO ATA
 
-000E0148  BA1C01                    MOV DX,HF_ALTSTAT
-000E014B  EC                        IN AL,DX
-000E014C  EC                        IN AL,DX
-000E014D  EC                        IN AL,DX
-000E014E  EC                        IN AL,DX
+000E013C  BA1C01                    MOV DX,HF_ALTSTAT
+000E013F  EC                        IN AL,DX
+000E0140  EC                        IN AL,DX
+000E0141  EC                        IN AL,DX
+000E0142  EC                        IN AL,DX
 
-000E014F  BA0E01                    MOV DX,HF_STATUS
-000E0152  BEFFFF                    MOV SI,0FFFFh
-
-
-000E0155                        DISCO_AGUARDAR_CONCLUSAO:
-
-000E0155  EC                        IN AL,DX
-000E0156  A880                      TEST AL,HF_BUSY
-000E0158  7508                      JNZ DISCO_REPETIR_VERIFICACAO
-
-000E015A  A821                      TEST AL,HF_ERR+HF_FAULT
-000E015C  751C                      JNZ DISCO_FALHA
-
-000E015E  A808                      TEST AL,HF_DRQ
-000E0160  7405                      JZ DISCO_SUCESSO
+000E0143  BA0E01                    MOV DX,HF_STATUS
+000E0146  BEFFFF                    MOV SI,0FFFFh
 
 
-000E0162                        DISCO_REPETIR_VERIFICACAO:
+000E0149                        DISCO_AGUARDAR_CONCLUSAO:
 
-000E0162  4E                        DEC SI
-000E0163  75F0                      JNZ DISCO_AGUARDAR_CONCLUSAO
-000E0165  EB0E                      JMP DISCO_TEMPO_ESGOTADO
+000E0149  EC                        IN AL,DX
+000E014A  A880                      TEST AL,HF_BUSY
+000E014C  7508                      JNZ DISCO_REPETIR_VERIFICACAO
+
+000E014E  A821                      TEST AL,HF_ERR+HF_FAULT
+000E0150  751C                      JNZ DISCO_FALHA
+
+000E0152  A808                      TEST AL,HF_DRQ
+000E0154  7405                      JZ DISCO_SUCESSO
 
 
-000E0167                        DISCO_SUCESSO:
+000E0156                        DISCO_REPETIR_VERIFICACAO:
+
+000E0156  4E                        DEC SI
+000E0157  75F0                      JNZ DISCO_AGUARDAR_CONCLUSAO
+000E0159  EB0E                      JMP DISCO_TEMPO_ESGOTADO
+
+
+000E015B                        DISCO_SUCESSO:
 
                                     ; AH = 00h: OPERACAO REALIZADA COM SUCESSO
                                     ; AL = 01h: UM SETOR TRANSFERIDO
                                     ; LIMPAR CF NA PILHA
 
-000E0167  B80100                    MOV AX,0001h
-000E016A  836606FE                  AND WORD PTR [BP+6],0FFFEh
-000E016E  EB11                      JMP DISCO_RETORNO
+000E015B  B80100                    MOV AX,0001h
+000E015E  836606FE                  AND WORD PTR [BP+6],0FFFEh
+000E0162  EB11                      JMP DISCO_RETORNO
 
 
-000E0170                        DISCO_PARAM_INVALIDO:
+000E0164                        DISCO_PARAM_INVALIDO:
 
                                     ; CODIGO DE ERRO 01h: PARAMETRO INVALIDO
 
-000E0170  B80001                    MOV AX,0100h
-000E0173  EB08                      JMP DISCO_RETORNO_ERRO
+000E0164  B80001                    MOV AX,0100h
+000E0167  EB08                      JMP DISCO_RETORNO_ERRO
 
 
-000E0175                        DISCO_TEMPO_ESGOTADO:
+000E0169                        DISCO_TEMPO_ESGOTADO:
 
                                     ; CODIGO DE ERRO 80h: TEMPO ESGOTADO
 
-000E0175  B80080                    MOV AX,8000h
-000E0178  EB03                      JMP DISCO_RETORNO_ERRO
+000E0169  B80080                    MOV AX,8000h
+000E016C  EB03                      JMP DISCO_RETORNO_ERRO
 
 
-000E017A                        DISCO_FALHA:
+000E016E                        DISCO_FALHA:
 
                                     ; CODIGO DE ERRO 20h: FALHA DO CONTROLADOR
 
-000E017A  B80020                    MOV AX,2000h
+000E016E  B80020                    MOV AX,2000h
 
 
-000E017D                        DISCO_RETORNO_ERRO:
+000E0171                        DISCO_RETORNO_ERRO:
 
                                     ; ATIVAR CF NA PILHA PARA INDICAR ERRO
 
-000E017D  834E0601                  OR WORD PTR [BP+6],0001h
+000E0171  834E0601                  OR WORD PTR [BP+6],0001h
 
 
-000E0181                        DISCO_RETORNO:
+000E0175                        DISCO_RETORNO:
 
                                     ; RESTAURAR REGISTRADORES
 
-000E0181  07                        POP ES
+000E0175  07                        POP ES
+000E0176  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+
+000E017B  5F                        POP DI
+000E017C  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+
+000E0181  5E                        POP SI
 000E0182  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
 
-000E0187  5F                        POP DI
+000E0187  5A                        POP DX
 000E0188  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
 
-000E018D  5E                        POP SI
+000E018D  59                        POP CX
 000E018E  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
 
-000E0193  5A                        POP DX
+000E0193  5B                        POP BX
 000E0194  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
 
-000E0199  59                        POP CX
+000E0199  5D                        POP BP
 000E019A  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
 
-000E019F  5B                        POP BX
-000E01A0  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-
-000E01A5  5D                        POP BP
-000E01A6  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-
-000E01AB  CF                        IRET
+000E019F  CF                        IRET
 
                                 ORG 0F0000h
 
@@ -580,8 +569,8 @@ praticaBiosHardwareUFC.asm
 
                                 ;C1	DW	OFFSET	C11	; RETURN ADDRESS
 000F0000  DE00                  C1	DW	00DEh		; RETURN ADDRESS
-000F0002  0A                    CHKSUM1	DB	00Ah		; CHECKSUM F0000h-FFFFFh
-000F0003  CB                    CHKSUM2	DB	0CBh		; CHECKSUM E0000h-EFFFFh
+000F0002  8A                    CHKSUM1	DB	08Ah		; CHECKSUM F0000h-FFFFFh
+000F0003  60                    CHKSUM2	DB	060h		; CHECKSUM E0000h-EFFFFh
                                 ;C2	DW	C24		; RETURN ADDRESS FOR DUMMY STACK
 
 
@@ -997,7 +986,7 @@ praticaBiosHardwareUFC.asm
 000F0175  75FB                      JNZ  ATA_AGUARDAR_IDENTIFICACAO
 
 000F0177  A821                      TEST AL,HF_ERR+HF_FAULT
-000F0179  7403E95801                JNZ  ATA_PARAR_ERRO
+000F0179  7403E96A01                JNZ  ATA_PARAR_ERRO
 
 000F017E  A808                      TEST AL,HF_DRQ
 000F0180  74F0                      JZ   ATA_AGUARDAR_IDENTIFICACAO
@@ -1036,7 +1025,7 @@ praticaBiosHardwareUFC.asm
 000F019A  75FB                      JNZ  ATA_AGUARDAR_LEITURA_PRONTA
 
 000F019C  A821                      TEST AL,HF_ERR+HF_FAULT
-000F019E  7403E93301                JNZ  ATA_PARAR_ERRO
+000F019E  7403E94501                JNZ  ATA_PARAR_ERRO
 
 000F01A3  A808                      TEST AL,HF_DRQ
 000F01A5  75F0                      JNZ  ATA_AGUARDAR_LEITURA_PRONTA
@@ -1103,7 +1092,7 @@ praticaBiosHardwareUFC.asm
 000F01D9  75FB                      JNZ  ATA_AGUARDAR_INICIALIZACAO_CHS
 
 000F01DB  A821                      TEST AL,HF_ERR+HF_FAULT
-000F01DD  7403E9F400                JNZ  ATA_PARAR_ERRO
+000F01DD  7403E90601                JNZ  ATA_PARAR_ERRO
 
 000F01E2  A808                      TEST AL,HF_DRQ
 000F01E4  75F0                      JNZ  ATA_AGUARDAR_INICIALIZACAO_CHS
@@ -1176,7 +1165,7 @@ praticaBiosHardwareUFC.asm
 000F0225  75FB                      JNZ  ATA_AGUARDAR_LEITURA
 
 000F0227  A821                      TEST AL,HF_ERR+HF_FAULT
-000F0229  7403E9A800                JNZ  ATA_PARAR_ERRO
+000F0229  7403E9BA00                JNZ  ATA_PARAR_ERRO
 
 000F022E  A808                      TEST AL,HF_DRQ
 000F0230  74F0                      JZ   ATA_AGUARDAR_LEITURA
@@ -1222,30 +1211,30 @@ praticaBiosHardwareUFC.asm
 000F0251  75FB                      JNZ  ATA_LEITURA_CONCLUIDA
 
 000F0253  A821                      TEST AL,HF_ERR+HF_FAULT
-000F0255  757F                      JNZ  ATA_PARAR_ERRO
+000F0255  7403E98E00                JNZ  ATA_PARAR_ERRO
 
-000F0257  A808                      TEST AL,HF_DRQ
-000F0259  75F3                      JNZ  ATA_LEITURA_CONCLUIDA
+000F025A  A808                      TEST AL,HF_DRQ
+000F025C  75F0                      JNZ  ATA_LEITURA_CONCLUIDA
 
 
                                 ;------------------------------------------------
                                 ; VERIFICAR A ASSINATURA DO SETOR DE BOOT        :
                                 ;------------------------------------------------
 
-000F025B  26813EFE0155AA            CMP WORD PTR ES:[01FEh],0AA55h
-000F0262  756F                      JNE ERRO_BOOT
+000F025E  26813EFE0155AA            CMP WORD PTR ES:[01FEh],0AA55h
+000F0265  757E                      JNE ERRO_BOOT
 
 
                                 ;------------------------------------------------
                                 ; INICIALIZAR A PILHA NA RAM                     :
                                 ;------------------------------------------------
 
-000F0264  FA                        CLI
+000F0267  FA                        CLI
 
-000F0265  B80000                    MOV AX,0000h
-000F0268  8ED0                      MOV SS,AX
-000F026A  BC0070                    MOV SP,7000h
-000F026D  8ED8                      MOV DS,AX
+000F0268  B80000                    MOV AX,0000h
+000F026B  8ED0                      MOV SS,AX
+000F026D  BC0070                    MOV SP,7000h
+000F0270  8ED8                      MOV DS,AX
 
 
                                 ;------------------------------------------------
@@ -1253,16 +1242,16 @@ praticaBiosHardwareUFC.asm
                                 ; ENDERECO DO VETOR: 004Ch                     :
                                 ; ROTINA LOCALIZADA EM E000:0010h               :
                                 ;------------------------------------------------
-000F026F  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F0274  BE0000                    MOV SI,0000h
-000F0277  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F027C  B81000                    MOV AX,0010h
-000F027F  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F0284  89444C                    MOV [SI+004Ch],AX
-000F0287  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F028C  B800E0                    MOV AX,0E000h
-000F028F  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F0294  89444E                    MOV [SI+004Eh],AX
+000F0272  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F0277  BE0000                    MOV SI,0000h
+000F027A  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F027F  B81000                    MOV AX,0010h
+000F0282  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F0287  89444C                    MOV [SI+004Ch],AX
+000F028A  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F028F  B800E0                    MOV AX,0E000h
+000F0292  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F0297  89444E                    MOV [SI+004Eh],AX
 
 
                                 ;------------------------------------------------
@@ -1271,81 +1260,91 @@ praticaBiosHardwareUFC.asm
                                 ; DESTINO NA RAM: 00700h-008FFh                 :
                                 ;------------------------------------------------
 
-                                    ; PRIMEIRO SETOR: 00700h-008FFh
+000F029A  BE0300                    MOV SI,0003h
+000F029D  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
 
-000F0297  B87000                    MOV AX,0070h
-000F029A  8EC0                      MOV ES,AX
-000F029C  BB0000                    MOV BX,0000h
+000F02A2                        TESTE_5C:
 
-000F029F  B80102                    MOV AX,0201h
-000F02A2  B90100                    MOV CX,0001h
-000F02A5  BA8000                    MOV DX,0080h
+                                    ; PRIMEIRO SETOR
 
-                                ; ESCRITA ALEATÓRIA PARA BYPASSAR O BUG DO PROTEUS
+000F02A2  B87000                    MOV AX,0070h
+000F02A5  8EC0                      MOV ES,AX
+000F02A7  BB0000                    MOV BX,0000h
 
-000F02A8  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F02AD  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F02AA  B80102                    MOV AX,0201h
+000F02AD  B90100                    MOV CX,0001h
+000F02B0  BA8000                    MOV DX,0080h
 
-000F02B2  CD13                      INT 13h
+000F02B3  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F02B8  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
 
-000F02B4  721B                      JC FALHA_PRIMEIRA_LEITURA
+000F02BD  CD13                      INT 13h
 
-                                    ; SEGUNDO SETOR: 00900h-00AFFh
+000F02BF  7220                      JC FALHA_PRIMEIRA_LEITURA
 
-000F02B6  BB0002                    MOV BX,0200h
+                                    ; SEGUNDO SETOR
 
-000F02B9  B80102                    MOV AX,0201h
-000F02BC  B90200                    MOV CX,0002h
-000F02BF  BA8000                    MOV DX,0080h
+000F02C1  BB0002                    MOV BX,0200h
 
-                                ; ESCRITA ALEATÓRIA PARA BYPASSAR O BUG DO PROTEUS
-000F02C2  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F02C7  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F02C4  B80102                    MOV AX,0201h
+000F02C7  B90200                    MOV CX,0002h
+000F02CA  BA8000                    MOV DX,0080h
 
-000F02CC  CD13                      INT 13h
+000F02CD  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F02D2  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
 
-000F02CE                        FIM_TESTE_INT13:
-000F02CE  90                        NOP
-000F02CF  EBFD                      JMP FIM_TESTE_INT13
+000F02D7  CD13                      INT 13h
 
-000F02D1                        FALHA_PRIMEIRA_LEITURA:
-000F02D1  EBFE                      JMP FALHA_PRIMEIRA_LEITURA
+000F02D9  7208                      JC FALHA_SEGUNDA_LEITURA
 
+000F02DB  4E                        DEC SI
+000F02DC  75C4                      JNZ TESTE_5C
+
+
+000F02DE                        FIM_TESTE_INT13:
+000F02DE  90                        NOP
+000F02DF  EBFD                      JMP FIM_TESTE_INT13
+
+000F02E1                        FALHA_PRIMEIRA_LEITURA:
+000F02E1  EBFE                      JMP FALHA_PRIMEIRA_LEITURA
+
+000F02E3                        FALHA_SEGUNDA_LEITURA:
+000F02E3  EBFE                      JMP FALHA_SEGUNDA_LEITURA
 
 
                                 ;------------------------------------------------
                                 ; TRATAMENTO DE ERRO NA ASSINATURA DE BOOT       :
                                 ;------------------------------------------------
-000F02D3                        ERRO_BOOT:
-000F02D3  90                        NOP
-000F02D4  EBFD                      JMP ERRO_BOOT
+000F02E5                        ERRO_BOOT:
+000F02E5  90                        NOP
+000F02E6  EBFD                      JMP ERRO_BOOT
 
                                 ;------------------------------------------------
                                 ; TRATAMENTO DE ERRO DO DISPOSITIVO ATA          :
                                 ;------------------------------------------------
-000F02D6                        ATA_PARAR_ERRO:
+000F02E8                        ATA_PARAR_ERRO:
                                     ; PRESERVAR REGISTRADOR DE ESTADO EM AH
-000F02D6  8AE0                      MOV AH,AL
+000F02E8  8AE0                      MOV AH,AL
                                     ; LER REGISTRADOR DE ERRO EM AL
-000F02D8  BA0201                    MOV DX,HF_ERROR
-000F02DB  EC                        IN  AL,DX
-000F02DC  EBFE                      JMP $
+000F02EA  BA0201                    MOV DX,HF_ERROR
+000F02ED  EC                        IN  AL,DX
+000F02EE  EBFE                      JMP $
 
 
                                 ;--------------------------------------------------------
                                 ;	VOLTA AO NOSSO CÓDIGO
                                 ;--------------------------------------------------------
-000F02DE                        INICIAR_CODIGO:
-000F02DE  B83000                	mov ax,0030h
-000F02E1  8ED0                  	mov ss,ax			;localizacao do SS no 5160 0300h
-000F02E3  B84000                	mov ax,0040h
-000F02E6  8ED8                  	mov ds,ax			;localizacao do DS no 5160 0400h
-000F02E8  BC0001                	mov sp,0100h
-000F02EB  FB                    	STI				;ativa interrupcoes novamente
+000F02F0                        INICIAR_CODIGO:
+000F02F0  B83000                	mov ax,0030h
+000F02F3  8ED0                  	mov ss,ax			;localizacao do SS no 5160 0300h
+000F02F5  B84000                	mov ax,0040h
+000F02F8  8ED8                  	mov ds,ax			;localizacao do DS no 5160 0400h
+000F02FA  BC0001                	mov sp,0100h
+000F02FD  FB                    	STI				;ativa interrupcoes novamente
 
-000F02EC                        loop_principal:
-000F02EC  90                        nop
-000F02ED  EBFD                      jmp     loop_principal
+000F02FE                        loop_principal:
+000F02FE  90                        nop
+000F02FF  EBFD                      jmp     loop_principal
 
 
                                 org 0FFFF0h
@@ -1420,7 +1419,7 @@ ATA_LEITURA_CONCLUIDA  . . . . .        L Near         F024Eh PRATICABIOSHARDWAR
 ATA_LER_DADOS  . . . . . . . . .        L Near         F0240h PRATICABIOSHARDWAREUFC_TEXT 
 ATA_LER_IDENTIFICACAO  . . . . .        L Near         F0190h PRATICABIOSHARDWAREUFC_TEXT 
 ATA_LER_PRIMEIRO_SETOR . . . . .        L Near         F0194h PRATICABIOSHARDWAREUFC_TEXT 
-ATA_PARAR_ERRO . . . . . . . . .        L Near         F02D6h PRATICABIOSHARDWAREUFC_TEXT 
+ATA_PARAR_ERRO . . . . . . . . .        L Near         F02E8h PRATICABIOSHARDWAREUFC_TEXT 
 BASIC_PTR  . . . . . . . . . . .        Word              60h ABS0 
 BIOS_BREAK . . . . . . . . . . .        Byte              47h DATA 
 BOOT_LOCN  . . . . . . . . . . .        L Far           7C00h ABS0 
@@ -1451,25 +1450,23 @@ D6 . . . . . . . . . . . . . . .        L Near         F006Eh PRATICABIOSHARDWAR
 D7 . . . . . . . . . . . . . . .        L Near         F002Dh PRATICABIOSHARDWAREUFC_TEXT 
 DATA_AREA  . . . . . . . . . . .        Byte             400h ABS0 
 DATA_WORD  . . . . . . . . . . .        Word             400h ABS0 
-DELAY_DEBUG  . . . . . . . . . .        L Near         E010Bh PRATICABIOSHARDWAREUFC_TEXT 
-DELAY_DEBUG_2  . . . . . . . . .        L Near         E0093h PRATICABIOSHARDWAREUFC_TEXT 
 DEL_KEY  . . . . . . . . . . . .        Number            53h 
-DISCO_AGUARDAR_CONCLUSAO . . . .        L Near         E0155h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_AGUARDAR_LEITURA . . . . .        L Near         E012Bh PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_AGUARDAR_CONCLUSAO . . . .        L Near         E0149h PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_AGUARDAR_LEITURA . . . . .        L Near         E011Fh PRATICABIOSHARDWAREUFC_TEXT 
 DISCO_AGUARDAR_OCIOSO  . . . . .        L Near         E0085h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_AGUARDAR_SELECAO . . . . .        L Near         E00B5h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_FALHA  . . . . . . . . . .        L Near         E017Ah PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_LER_DADOS  . . . . . . . .        L Near         E0144h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_PARAMETROS . . . . . . . .        L Near         E00C0h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_PARAM_INVALIDO . . . . . .        L Near         E0170h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_REPETIR_LEITURA  . . . . .        L Near         E0138h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_REPETIR_VERIFICACAO  . . .        L Near         E0162h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_RETORNO  . . . . . . . . .        L Near         E0181h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_RETORNO_ERRO . . . . . . .        L Near         E017Dh PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_AGUARDAR_SELECAO . . . . .        L Near         E00AFh PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_FALHA  . . . . . . . . . .        L Near         E016Eh PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_LER_DADOS  . . . . . . . .        L Near         E0138h PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_PARAMETROS . . . . . . . .        L Near         E00BAh PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_PARAM_INVALIDO . . . . . .        L Near         E0164h PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_REPETIR_LEITURA  . . . . .        L Near         E012Ch PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_REPETIR_VERIFICACAO  . . .        L Near         E0156h PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_RETORNO  . . . . . . . . .        L Near         E0175h PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_RETORNO_ERRO . . . . . . .        L Near         E0171h PRATICABIOSHARDWAREUFC_TEXT 
 DISCO_SELECIONAR . . . . . . . .        L Near         E0090h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_SUCESSO  . . . . . . . . .        L Near         E0167h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_TEMPO_ESGOTADO . . . . . .        L Near         E0175h PRATICABIOSHARDWAREUFC_TEXT 
-DISCO_TRANSFERIR . . . . . . . .        L Near         E013Dh PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_SUCESSO  . . . . . . . . .        L Near         E015Bh PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_TEMPO_ESGOTADO . . . . . .        L Near         E0169h PRATICABIOSHARDWAREUFC_TEXT 
+DISCO_TRANSFERIR . . . . . . . .        L Near         E0131h PRATICABIOSHARDWAREUFC_TEXT 
 DISK_POINTER . . . . . . . . . .        DWord             78h ABS0 
 DMA  . . . . . . . . . . . . . .        Number             0h 
 DMA08  . . . . . . . . . . . . .        Number             8h 
@@ -1478,12 +1475,13 @@ E1 . . . . . . . . . . . . . . .        Byte[6]        F0117h PRATICABIOSHARDWAR
 EOI  . . . . . . . . . . . . . .        Number            20h 
 EQUIP_FLAG . . . . . . . . . . .        Word              10h DATA 
 ERR01  . . . . . . . . . . . . .        L Near         F00CEh PRATICABIOSHARDWAREUFC_TEXT 
-ERRO_BOOT  . . . . . . . . . . .        L Near         F02D3h PRATICABIOSHARDWAREUFC_TEXT 
+ERRO_BOOT  . . . . . . . . . . .        L Near         F02E5h PRATICABIOSHARDWAREUFC_TEXT 
 EXT_PTR  . . . . . . . . . . . .        DWord             7Ch ABS0 
 F3A  . . . . . . . . . . . . . .        Byte[5]        F011Dh PRATICABIOSHARDWAREUFC_TEXT 
 F3C  . . . . . . . . . . . . . .        Byte[6]        F0122h PRATICABIOSHARDWAREUFC_TEXT 
-FALHA_PRIMEIRA_LEITURA . . . . .        L Near         F02D1h PRATICABIOSHARDWAREUFC_TEXT 
-FIM_TESTE_INT13  . . . . . . . .        L Near         F02CEh PRATICABIOSHARDWAREUFC_TEXT 
+FALHA_PRIMEIRA_LEITURA . . . . .        L Near         F02E1h PRATICABIOSHARDWAREUFC_TEXT 
+FALHA_SEGUNDA_LEITURA  . . . . .        L Near         F02E3h PRATICABIOSHARDWAREUFC_TEXT 
+FIM_TESTE_INT13  . . . . . . . .        L Near         F02DEh PRATICABIOSHARDWAREUFC_TEXT 
 HF_ALTSTAT . . . . . . . . . . .        Number           11Ch 
 HF_BUSY  . . . . . . . . . . . .        Number            80h 
 HF_COMMAND . . . . . . . . . . .        Number           10Eh 
@@ -1503,7 +1501,7 @@ HF_PORT  . . . . . . . . . . . .        Number           100h
 HF_READY . . . . . . . . . . . .        Number            40h 
 HF_STATUS  . . . . . . . . . . .        Number           10Eh 
 HOLD_STATE . . . . . . . . . . .        Number             8h 
-INICIAR_CODIGO . . . . . . . . .        L Near         F02DEh PRATICABIOSHARDWAREUFC_TEXT 
+INICIAR_CODIGO . . . . . . . . .        L Near         F02F0h PRATICABIOSHARDWAREUFC_TEXT 
 INIT_ATA . . . . . . . . . . . .        L Near         F0141h PRATICABIOSHARDWAREUFC_TEXT 
 INS_KEY  . . . . . . . . . . . .        Number            52h 
 INS_SHIFT  . . . . . . . . . . .        Number            80h 
@@ -1549,6 +1547,7 @@ SCROLL_STATE . . . . . . . . . .        Number            10h
 START  . . . . . . . . . . . . .        L Near         F007Ch PRATICABIOSHARDWAREUFC_TEXT 
 STATUS_BYTE  . . . . . . . . . .        Byte               0h XXDATA 
 STG_LOC0 . . . . . . . . . . . .        Byte               0h ABS0 
+TESTE_5C . . . . . . . . . . . .        L Near         F02A2h PRATICABIOSHARDWAREUFC_TEXT 
 TIMER  . . . . . . . . . . . . .        Number            40h 
 TIMER0 . . . . . . . . . . . . .        Number            40h 
 TIMER_HIGH . . . . . . . . . . .        Word              44h DATA 
@@ -1565,6 +1564,6 @@ inicio . . . . . . . . . . . . .        L Near         FFFF0h PRATICABIOSHARDWAR
 init_8251  . . . . . . . . . . .        L Near         F0004h PRATICABIOSHARDWAREUFC_TEXT 
 init_8253  . . . . . . . . . . .        L Near         F0070h PRATICABIOSHARDWAREUFC_TEXT 
 init_bios  . . . . . . . . . . .        L Near         F0004h PRATICABIOSHARDWAREUFC_TEXT 
-loop_principal . . . . . . . . .        L Near         F02ECh PRATICABIOSHARDWAREUFC_TEXT 
+loop_principal . . . . . . . . .        L Near         F02FEh PRATICABIOSHARDWAREUFC_TEXT 
 
-praticaBiosHardwareUFC.asm: 1358 lines, 2 passes, 16 ms, 2 warnings, 1 errors
+praticaBiosHardwareUFC.asm: 1357 lines, 2 passes, 0 ms, 2 warnings, 1 errors
