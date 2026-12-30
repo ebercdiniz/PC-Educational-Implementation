@@ -81,6 +81,17 @@ praticaBiosHardwareUFC.asm
  = 8                            HF_DRQ      EQU 00001000B
  = 1                            HF_ERR      EQU 00000001B
 
+
+                                ;---------------------------------------------
+                                ; ESCRITA ALEATÓRIA DO BUG DO PROTEUS
+                                ;---------------------------------------------
+
+ = FF00                         LIXEIRA EQU 0FF00h
+
+                                ESCRITA_ALEATORIA MACRO
+ >                                  MOV WORD PTR CS:[LIXEIRA],BX
+ >                              ENDM
+
                                 ;----------------------------------------
                                 ;	 LOCALIZAÇÃO DAS INTERRUPÇÕES	:
                                 ;----------------------------------------
@@ -253,31 +264,38 @@ praticaBiosHardwareUFC.asm
                                 ORG 0E0010h
 
 000E0010                        INT_DISCO:
-
+                                  
 000E0010  55                        PUSH BP
-000E0011  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E0011  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E0016  8BEC                      MOV BP,SP
-000E0018  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E0018  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E001D  53                        PUSH BX
-000E001E  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E001E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E0023  51                        PUSH CX
-000E0024  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E0024  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E0029  52                        PUSH DX
-000E002A  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E002A  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E002F  56                        PUSH SI
-000E0030  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E0030  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E0035  57                        PUSH DI
-000E0036  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E0036  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E003B  06                        PUSH ES
-000E003C  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-
+                                    ESCRITA_ALEATORIA
+000E003C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
                                     ; VALIDAR FUNCAO E PARAMETROS FUNÇÃO 02 (AH)
 
@@ -332,9 +350,11 @@ praticaBiosHardwareUFC.asm
                                     ; CONFIGURAR DISPOSITIVO MASTER E CABECA
 
 000E0090  BA0C01                    MOV DX,HF_DEVICE
-000E0093  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E0093  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E0098  8AC3                      MOV AL,BL
-000E009A  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E009A  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E009F  0CA0                      OR  AL,0A0h
 000E00A1  EE                        OUT DX,AL
 
@@ -368,34 +388,42 @@ praticaBiosHardwareUFC.asm
                                     ; NUMERO DE SETORES A SEREM LIDOS
 
 000E00BA  BA0401                    MOV DX,HF_COUNT
-000E00BD  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00BD  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E00C2  B001                      MOV AL,01h
-000E00C4  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00C4  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E00C9  EE                        OUT DX,AL
 
                                     ; NUMERO DO SETOR
 
 000E00CA  BA0601                    MOV DX,HF_LBA_LOW
-000E00CD  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00CD  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E00D2  8AC1                      MOV AL,CL
-000E00D4  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00D4  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E00D9  243F                      AND AL,3Fh
 000E00DB  EE                        OUT DX,AL
 
                                     ; BYTE BAIXO DO CILINDRO
 
 000E00DC  BA0801                    MOV DX,HF_LBA_MID
-000E00DF  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00DF  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E00E4  8AC5                      MOV AL,CH
-000E00E6  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00E6  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E00EB  EE                        OUT DX,AL
 
                                     ; BYTE ALTO DO CILINDRO
 
 000E00EC  BA0A01                    MOV DX,HF_LBA_HIGH
-000E00EF  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00EF  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E00F4  8AC1                      MOV AL,CL
-000E00F6  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00F6  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E00FB  D0C0                      ROL AL,1
 000E00FD  D0C0                      ROL AL,1
 000E00FF  2403                      AND AL,03h
@@ -408,9 +436,11 @@ praticaBiosHardwareUFC.asm
                                     ; EXECUTAR COMANDO DE LEITURA DE SETORES
 
 000E0102  BA0E01                    MOV DX,HF_COMMAND
-000E0105  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E0105  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E010A  B020                      MOV AL,20h
-000E010C  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX    ; DUMMY WRITE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E010C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 000E0111  EE                        OUT DX,AL
 
                                     ; AGUARDAR INICIO DO PROCESSAMENTO DO COMANDO
@@ -539,27 +569,114 @@ praticaBiosHardwareUFC.asm
                                     ; RESTAURAR REGISTRADORES
 
 000E0175  07                        POP ES
-000E0176  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E0176  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E017B  5F                        POP DI
-000E017C  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E017C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E0181  5E                        POP SI
-000E0182  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E0182  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E0187  5A                        POP DX
-000E0188  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E0188  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E018D  59                        POP CX
-000E018E  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E018E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E0193  5B                        POP BX
-000E0194  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E0194  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E0199  5D                        POP BP
-000E019A  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000E019A  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
 000E019F  CF                        IRET
+
+                                ORG 0E0200h
+
+000E0200                        INT_BOOT:
+
+000E0200  FA                        CLI
+000E0201  FC                        CLD
+
+                                    ; INICIALIZAR A PILHA DO BOOTSTRAP
+
+000E0202  33C0                      XOR AX,AX
+                                    ESCRITA_ALEATORIA
+000E0204  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0209  8ED0                      MOV SS,AX
+000E020B  BC0070                    MOV SP,7000h
+                                    ESCRITA_ALEATORIA
+000E020E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0213  8ED8                      MOV DS,AX
+                                    ESCRITA_ALEATORIA
+000E0215  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E021A  8EC0                      MOV ES,AX
+                                    ESCRITA_ALEATORIA
+000E021C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                    ; CONFIGURAR ENDERECO DE DESTINO: 0000:7C00
+
+000E0221  BB007C                    MOV BX,7C00h
+                                    ESCRITA_ALEATORIA
+000E0224  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                    ; INT 13h - LER PRIMEIRO SETOR DO DISCO
+
+000E0229  B80102                    MOV AX,0201h
+                                    ESCRITA_ALEATORIA
+000E022C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0231  B90100                    MOV CX,0001h
+                                    ESCRITA_ALEATORIA
+000E0234  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0239  BA8000                    MOV DX,0080h
+                                    ESCRITA_ALEATORIA
+000E023C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0241  CD13                      INT 13h
+000E0243  7226                      JC BOOT_FALHA_LEITURA
+
+                                    ; VERIFICAR ASSINATURA DO SETOR DE BOOT
+
+000E0245  26813EFE7D55AA            CMP WORD PTR ES:[7DFEh],0AA55h
+000E024C  751F                      JNE BOOT_FALHA_ASSINATURA
+
+                                    ; TRANSFERIR EXECUCAO PARA 0000:7C00
+
+000E024E  B80000                    MOV AX,0000h
+                                    ESCRITA_ALEATORIA
+000E0251  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0256  50                        PUSH AX
+                                    ESCRITA_ALEATORIA
+000E0257  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E025C  B8007C                    MOV AX,7C00h
+                                    ESCRITA_ALEATORIA
+000E025F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0264  50                        PUSH AX
+                                    ESCRITA_ALEATORIA
+000E0265  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E026A  CB                        RETF
+
+000E026B                        BOOT_FALHA_LEITURA:
+
+000E026B  EBFE                      JMP $
+
+000E026D                        BOOT_FALHA_ASSINATURA:
+
+000E026D  EBFE                      JMP $
 
                                 ORG 0F0000h
 
@@ -569,8 +686,8 @@ praticaBiosHardwareUFC.asm
 
                                 ;C1	DW	OFFSET	C11	; RETURN ADDRESS
 000F0000  DE00                  C1	DW	00DEh		; RETURN ADDRESS
-000F0002  8A                    CHKSUM1	DB	08Ah		; CHECKSUM F0000h-FFFFFh
-000F0003  60                    CHKSUM2	DB	060h		; CHECKSUM E0000h-EFFFFh
+000F0002  75                    CHKSUM1	DB	075h		; CHECKSUM F0000h-FFFFFh
+000F0003  BE                    CHKSUM2	DB	0BEh		; CHECKSUM E0000h-EFFFFh
                                 ;C2	DW	C24		; RETURN ADDRESS FOR DUMMY STACK
 
 
@@ -986,7 +1103,7 @@ praticaBiosHardwareUFC.asm
 000F0175  75FB                      JNZ  ATA_AGUARDAR_IDENTIFICACAO
 
 000F0177  A821                      TEST AL,HF_ERR+HF_FAULT
-000F0179  7403E96A01                JNZ  ATA_PARAR_ERRO
+000F0179  7403E99101                JNZ  ATA_PARAR_ERRO
 
 000F017E  A808                      TEST AL,HF_DRQ
 000F0180  74F0                      JZ   ATA_AGUARDAR_IDENTIFICACAO
@@ -1025,7 +1142,7 @@ praticaBiosHardwareUFC.asm
 000F019A  75FB                      JNZ  ATA_AGUARDAR_LEITURA_PRONTA
 
 000F019C  A821                      TEST AL,HF_ERR+HF_FAULT
-000F019E  7403E94501                JNZ  ATA_PARAR_ERRO
+000F019E  7403E96C01                JNZ  ATA_PARAR_ERRO
 
 000F01A3  A808                      TEST AL,HF_DRQ
 000F01A5  75F0                      JNZ  ATA_AGUARDAR_LEITURA_PRONTA
@@ -1092,7 +1209,7 @@ praticaBiosHardwareUFC.asm
 000F01D9  75FB                      JNZ  ATA_AGUARDAR_INICIALIZACAO_CHS
 
 000F01DB  A821                      TEST AL,HF_ERR+HF_FAULT
-000F01DD  7403E90601                JNZ  ATA_PARAR_ERRO
+000F01DD  7403E92D01                JNZ  ATA_PARAR_ERRO
 
 000F01E2  A808                      TEST AL,HF_DRQ
 000F01E4  75F0                      JNZ  ATA_AGUARDAR_INICIALIZACAO_CHS
@@ -1165,7 +1282,7 @@ praticaBiosHardwareUFC.asm
 000F0225  75FB                      JNZ  ATA_AGUARDAR_LEITURA
 
 000F0227  A821                      TEST AL,HF_ERR+HF_FAULT
-000F0229  7403E9BA00                JNZ  ATA_PARAR_ERRO
+000F0229  7403E9E100                JNZ  ATA_PARAR_ERRO
 
 000F022E  A808                      TEST AL,HF_DRQ
 000F0230  74F0                      JZ   ATA_AGUARDAR_LEITURA
@@ -1211,7 +1328,7 @@ praticaBiosHardwareUFC.asm
 000F0251  75FB                      JNZ  ATA_LEITURA_CONCLUIDA
 
 000F0253  A821                      TEST AL,HF_ERR+HF_FAULT
-000F0255  7403E98E00                JNZ  ATA_PARAR_ERRO
+000F0255  7403E9B500                JNZ  ATA_PARAR_ERRO
 
 000F025A  A808                      TEST AL,HF_DRQ
 000F025C  75F0                      JNZ  ATA_LEITURA_CONCLUIDA
@@ -1222,37 +1339,69 @@ praticaBiosHardwareUFC.asm
                                 ;------------------------------------------------
 
 000F025E  26813EFE0155AA            CMP WORD PTR ES:[01FEh],0AA55h
-000F0265  757E                      JNE ERRO_BOOT
+000F0265  7403E9A200                JNE ERRO_BOOT
 
 
                                 ;------------------------------------------------
                                 ; INICIALIZAR A PILHA NA RAM                     :
                                 ;------------------------------------------------
 
-000F0267  FA                        CLI
+000F026A  FA                        CLI
 
-000F0268  B80000                    MOV AX,0000h
-000F026B  8ED0                      MOV SS,AX
-000F026D  BC0070                    MOV SP,7000h
-000F0270  8ED8                      MOV DS,AX
+000F026B  B80001                    MOV AX,0100h
+000F026E  8ED0                      MOV SS,AX
+000F0270  BC0060                    MOV SP,6000h
+000F0273  33C0                      XOR AX,AX	
+000F0275  8ED8                      MOV DS,AX
 
 
                                 ;------------------------------------------------
-                                ; INICIALIZAR VETOR DA INTERRUPCAO INT 13h       :
-                                ; ENDERECO DO VETOR: 004Ch                     :
+                                ; INICIALIZAR VETOR DA INTERRUPCAO INT 13h      :
+                                ; ENDERECO DO VETOR: 004Ch                      :
                                 ; ROTINA LOCALIZADA EM E000:0010h               :
                                 ;------------------------------------------------
-000F0272  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F0277  BE0000                    MOV SI,0000h
-000F027A  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F027F  B81000                    MOV AX,0010h
-000F0282  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F0287  89444C                    MOV [SI+004Ch],AX
-000F028A  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F028F  B800E0                    MOV AX,0E000h
-000F0292  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F0297  89444E                    MOV [SI+004Eh],AX
+                                    ESCRITA_ALEATORIA
+000F0277  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F027C  BE0000                    MOV SI,0000h
+                                    ESCRITA_ALEATORIA
+000F027F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F0284  B81000                    MOV AX,0010h
+                                    ESCRITA_ALEATORIA
+000F0287  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F028C  89444C                    MOV [SI+004Ch],AX
+                                    ESCRITA_ALEATORIA
+000F028F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F0294  B800E0                    MOV AX,0E000h
+                                    ESCRITA_ALEATORIA
+000F0297  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F029C  89444E                    MOV [SI+004Eh],AX
 
+
+                                ;--------------------------------------------
+                                ; INICIALIZAR VETOR DA INTERRUPCAO INT 19h  :
+                                ; ENDERECO DO VETOR: 0064h		    :
+                                ; ROTINA LOCALIZADA EM E000:0200h	    :
+                                ;--------------------------------------------
+
+000F029F  B80002                   MOV AX,0200h
+                                   ESCRITA_ALEATORIA
+000F02A2  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F02A7  894464                   MOV [SI+0064h],AX
+                                   ESCRITA_ALEATORIA
+000F02AA  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F02AF  B800E0                   MOV AX,0E000h
+                                   ESCRITA_ALEATORIA
+000F02B2  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F02B7  894466                   MOV [SI+0066h],AX
+                                   ESCRITA_ALEATORIA
+000F02BA  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                ; EXECUTAR BOOTSTRAP LOADER
+
+000F02BF  CD19                     INT 19h
 
                                 ;------------------------------------------------
                                 ; TESTAR INT 13h - FUNCAO 02h                   :
@@ -1260,91 +1409,96 @@ praticaBiosHardwareUFC.asm
                                 ; DESTINO NA RAM: 00700h-008FFh                 :
                                 ;------------------------------------------------
 
-000F029A  BE0300                    MOV SI,0003h
-000F029D  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+000F02C1  BE0300                    MOV SI,0003h
+                                    ESCRITA_ALEATORIA
+000F02C4  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
-000F02A2                        TESTE_5C:
+000F02C9                        TESTE_5C:
 
                                     ; PRIMEIRO SETOR
 
-000F02A2  B87000                    MOV AX,0070h
-000F02A5  8EC0                      MOV ES,AX
-000F02A7  BB0000                    MOV BX,0000h
+000F02C9  B87000                    MOV AX,0070h
+000F02CC  8EC0                      MOV ES,AX
+000F02CE  BB0000                    MOV BX,0000h
 
-000F02AA  B80102                    MOV AX,0201h
-000F02AD  B90100                    MOV CX,0001h
-000F02B0  BA8000                    MOV DX,0080h
+000F02D1  B80102                    MOV AX,0201h
+000F02D4  B90100                    MOV CX,0001h
+000F02D7  BA8000                    MOV DX,0080h
 
-000F02B3  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F02B8  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000F02DA  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+                                    ESCRITA_ALEATORIA
+000F02DF  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
-000F02BD  CD13                      INT 13h
+000F02E4  CD13                      INT 13h
 
-000F02BF  7220                      JC FALHA_PRIMEIRA_LEITURA
+000F02E6  7220                      JC FALHA_PRIMEIRA_LEITURA
 
                                     ; SEGUNDO SETOR
 
-000F02C1  BB0002                    MOV BX,0200h
+000F02E8  BB0002                    MOV BX,0200h
 
-000F02C4  B80102                    MOV AX,0201h
-000F02C7  B90200                    MOV CX,0002h
-000F02CA  BA8000                    MOV DX,0080h
+000F02EB  B80102                    MOV AX,0201h
+000F02EE  B90200                    MOV CX,0002h
+000F02F1  BA8000                    MOV DX,0080h
 
-000F02CD  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
-000F02D2  36891EFEFF                MOV WORD PTR SS:[0FFFEh],BX
+                                    ESCRITA_ALEATORIA
+000F02F4  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+                                    ESCRITA_ALEATORIA
+000F02F9  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
 
-000F02D7  CD13                      INT 13h
+000F02FE  CD13                      INT 13h
 
-000F02D9  7208                      JC FALHA_SEGUNDA_LEITURA
+000F0300  7208                      JC FALHA_SEGUNDA_LEITURA
 
-000F02DB  4E                        DEC SI
-000F02DC  75C4                      JNZ TESTE_5C
+000F0302  4E                        DEC SI
+000F0303  75C4                      JNZ TESTE_5C
 
 
-000F02DE                        FIM_TESTE_INT13:
-000F02DE  90                        NOP
-000F02DF  EBFD                      JMP FIM_TESTE_INT13
+000F0305                        FIM_TESTE_INT13:
+000F0305  90                        NOP
+000F0306  EBFD                      JMP FIM_TESTE_INT13
 
-000F02E1                        FALHA_PRIMEIRA_LEITURA:
-000F02E1  EBFE                      JMP FALHA_PRIMEIRA_LEITURA
+000F0308                        FALHA_PRIMEIRA_LEITURA:
+000F0308  EBFE                      JMP FALHA_PRIMEIRA_LEITURA
 
-000F02E3                        FALHA_SEGUNDA_LEITURA:
-000F02E3  EBFE                      JMP FALHA_SEGUNDA_LEITURA
+000F030A                        FALHA_SEGUNDA_LEITURA:
+000F030A  EBFE                      JMP FALHA_SEGUNDA_LEITURA
 
 
                                 ;------------------------------------------------
                                 ; TRATAMENTO DE ERRO NA ASSINATURA DE BOOT       :
                                 ;------------------------------------------------
-000F02E5                        ERRO_BOOT:
-000F02E5  90                        NOP
-000F02E6  EBFD                      JMP ERRO_BOOT
+000F030C                        ERRO_BOOT:
+000F030C  90                        NOP
+000F030D  EBFD                      JMP ERRO_BOOT
 
                                 ;------------------------------------------------
                                 ; TRATAMENTO DE ERRO DO DISPOSITIVO ATA          :
                                 ;------------------------------------------------
-000F02E8                        ATA_PARAR_ERRO:
+000F030F                        ATA_PARAR_ERRO:
                                     ; PRESERVAR REGISTRADOR DE ESTADO EM AH
-000F02E8  8AE0                      MOV AH,AL
+000F030F  8AE0                      MOV AH,AL
                                     ; LER REGISTRADOR DE ERRO EM AL
-000F02EA  BA0201                    MOV DX,HF_ERROR
-000F02ED  EC                        IN  AL,DX
-000F02EE  EBFE                      JMP $
+000F0311  BA0201                    MOV DX,HF_ERROR
+000F0314  EC                        IN  AL,DX
+000F0315  EBFE                      JMP $
 
 
                                 ;--------------------------------------------------------
                                 ;	VOLTA AO NOSSO CÓDIGO
                                 ;--------------------------------------------------------
-000F02F0                        INICIAR_CODIGO:
-000F02F0  B83000                	mov ax,0030h
-000F02F3  8ED0                  	mov ss,ax			;localizacao do SS no 5160 0300h
-000F02F5  B84000                	mov ax,0040h
-000F02F8  8ED8                  	mov ds,ax			;localizacao do DS no 5160 0400h
-000F02FA  BC0001                	mov sp,0100h
-000F02FD  FB                    	STI				;ativa interrupcoes novamente
+000F0317                        INICIAR_CODIGO:
+000F0317  B83000                	mov ax,0030h
+000F031A  8ED0                  	mov ss,ax			;localizacao do SS no 5160 0300h
+000F031C  B84000                	mov ax,0040h
+000F031F  8ED8                  	mov ds,ax			;localizacao do DS no 5160 0400h
+000F0321  BC0001                	mov sp,0100h
+000F0324  FB                    	STI				;ativa interrupcoes novamente
 
-000F02FE                        loop_principal:
-000F02FE  90                        nop
-000F02FF  EBFD                      jmp     loop_principal
+000F0325                        loop_principal:
+000F0325  90                        nop
+000F0326  EBFD                      jmp     loop_principal
 
 
                                 org 0FFFF0h
@@ -1368,6 +1522,7 @@ Macros:
 @InStr . . . . . . . . . . . . .        Func
 @SizeStr . . . . . . . . . . . .        Func
 @SubStr  . . . . . . . . . . . .        Func
+ESCRITA_ALEATORIA  . . . . . . .        Proc
 
 
 Segments and Groups:
@@ -1419,9 +1574,11 @@ ATA_LEITURA_CONCLUIDA  . . . . .        L Near         F024Eh PRATICABIOSHARDWAR
 ATA_LER_DADOS  . . . . . . . . .        L Near         F0240h PRATICABIOSHARDWAREUFC_TEXT 
 ATA_LER_IDENTIFICACAO  . . . . .        L Near         F0190h PRATICABIOSHARDWAREUFC_TEXT 
 ATA_LER_PRIMEIRO_SETOR . . . . .        L Near         F0194h PRATICABIOSHARDWAREUFC_TEXT 
-ATA_PARAR_ERRO . . . . . . . . .        L Near         F02E8h PRATICABIOSHARDWAREUFC_TEXT 
+ATA_PARAR_ERRO . . . . . . . . .        L Near         F030Fh PRATICABIOSHARDWAREUFC_TEXT 
 BASIC_PTR  . . . . . . . . . . .        Word              60h ABS0 
 BIOS_BREAK . . . . . . . . . . .        Byte              47h DATA 
+BOOT_FALHA_ASSINATURA  . . . . .        L Near         E026Dh PRATICABIOSHARDWAREUFC_TEXT 
+BOOT_FALHA_LEITURA . . . . . . .        L Near         E026Bh PRATICABIOSHARDWAREUFC_TEXT 
 BOOT_LOCN  . . . . . . . . . . .        L Far           7C00h ABS0 
 BUFFER_HEAD  . . . . . . . . . .        Word              19h DATA 
 BUFFER_TAIL  . . . . . . . . . .        Word              1Bh DATA 
@@ -1475,13 +1632,13 @@ E1 . . . . . . . . . . . . . . .        Byte[6]        F0117h PRATICABIOSHARDWAR
 EOI  . . . . . . . . . . . . . .        Number            20h 
 EQUIP_FLAG . . . . . . . . . . .        Word              10h DATA 
 ERR01  . . . . . . . . . . . . .        L Near         F00CEh PRATICABIOSHARDWAREUFC_TEXT 
-ERRO_BOOT  . . . . . . . . . . .        L Near         F02E5h PRATICABIOSHARDWAREUFC_TEXT 
+ERRO_BOOT  . . . . . . . . . . .        L Near         F030Ch PRATICABIOSHARDWAREUFC_TEXT 
 EXT_PTR  . . . . . . . . . . . .        DWord             7Ch ABS0 
 F3A  . . . . . . . . . . . . . .        Byte[5]        F011Dh PRATICABIOSHARDWAREUFC_TEXT 
 F3C  . . . . . . . . . . . . . .        Byte[6]        F0122h PRATICABIOSHARDWAREUFC_TEXT 
-FALHA_PRIMEIRA_LEITURA . . . . .        L Near         F02E1h PRATICABIOSHARDWAREUFC_TEXT 
-FALHA_SEGUNDA_LEITURA  . . . . .        L Near         F02E3h PRATICABIOSHARDWAREUFC_TEXT 
-FIM_TESTE_INT13  . . . . . . . .        L Near         F02DEh PRATICABIOSHARDWAREUFC_TEXT 
+FALHA_PRIMEIRA_LEITURA . . . . .        L Near         F0308h PRATICABIOSHARDWAREUFC_TEXT 
+FALHA_SEGUNDA_LEITURA  . . . . .        L Near         F030Ah PRATICABIOSHARDWAREUFC_TEXT 
+FIM_TESTE_INT13  . . . . . . . .        L Near         F0305h PRATICABIOSHARDWAREUFC_TEXT 
 HF_ALTSTAT . . . . . . . . . . .        Number           11Ch 
 HF_BUSY  . . . . . . . . . . . .        Number            80h 
 HF_COMMAND . . . . . . . . . . .        Number           10Eh 
@@ -1501,7 +1658,7 @@ HF_PORT  . . . . . . . . . . . .        Number           100h
 HF_READY . . . . . . . . . . . .        Number            40h 
 HF_STATUS  . . . . . . . . . . .        Number           10Eh 
 HOLD_STATE . . . . . . . . . . .        Number             8h 
-INICIAR_CODIGO . . . . . . . . .        L Near         F02F0h PRATICABIOSHARDWAREUFC_TEXT 
+INICIAR_CODIGO . . . . . . . . .        L Near         F0317h PRATICABIOSHARDWAREUFC_TEXT 
 INIT_ATA . . . . . . . . . . . .        L Near         F0141h PRATICABIOSHARDWAREUFC_TEXT 
 INS_KEY  . . . . . . . . . . . .        Number            52h 
 INS_SHIFT  . . . . . . . . . . .        Number            80h 
@@ -1512,6 +1669,7 @@ INTA01 . . . . . . . . . . . . .        Number            82h
 INTR_FLAG  . . . . . . . . . . .        Byte              41h DATA 
 INTR_FLAG_OFFSET . . . . . . . .        Number            41h 
 INT_ADDR . . . . . . . . . . . .        Word              20h ABS0 
+INT_BOOT . . . . . . . . . . . .        L Near         E0200h PRATICABIOSHARDWAREUFC_TEXT 
 INT_DISCO  . . . . . . . . . . .        L Near         E0010h PRATICABIOSHARDWAREUFC_TEXT 
 INT_PTR  . . . . . . . . . . . .        DWord             20h ABS0 
 IO_ROM_INIT  . . . . . . . . . .        Word              3Dh DATA 
@@ -1522,6 +1680,7 @@ KB_FLAG  . . . . . . . . . . . .        Byte              16h DATA
 KB_FLAG_1  . . . . . . . . . . .        Byte              17h DATA 
 LEFT_KEY . . . . . . . . . . . .        Number            2Ah 
 LEFT_SHIFT . . . . . . . . . . .        Number             2h 
+LIXEIRA  . . . . . . . . . . . .        Number          FF00h 
 MAX_PERIOD . . . . . . . . . . .        Number           540h 
 MEMORY_SIZE  . . . . . . . . . .        Word              13h DATA 
 MFG_ERR_FLAG . . . . . . . . . .        Number            15h 
@@ -1547,7 +1706,7 @@ SCROLL_STATE . . . . . . . . . .        Number            10h
 START  . . . . . . . . . . . . .        L Near         F007Ch PRATICABIOSHARDWAREUFC_TEXT 
 STATUS_BYTE  . . . . . . . . . .        Byte               0h XXDATA 
 STG_LOC0 . . . . . . . . . . . .        Byte               0h ABS0 
-TESTE_5C . . . . . . . . . . . .        L Near         F02A2h PRATICABIOSHARDWAREUFC_TEXT 
+TESTE_5C . . . . . . . . . . . .        L Near         F02C9h PRATICABIOSHARDWAREUFC_TEXT 
 TIMER  . . . . . . . . . . . . .        Number            40h 
 TIMER0 . . . . . . . . . . . . .        Number            40h 
 TIMER_HIGH . . . . . . . . . . .        Word              44h DATA 
@@ -1564,6 +1723,6 @@ inicio . . . . . . . . . . . . .        L Near         FFFF0h PRATICABIOSHARDWAR
 init_8251  . . . . . . . . . . .        L Near         F0004h PRATICABIOSHARDWAREUFC_TEXT 
 init_8253  . . . . . . . . . . .        L Near         F0070h PRATICABIOSHARDWAREUFC_TEXT 
 init_bios  . . . . . . . . . . .        L Near         F0004h PRATICABIOSHARDWAREUFC_TEXT 
-loop_principal . . . . . . . . .        L Near         F02FEh PRATICABIOSHARDWAREUFC_TEXT 
+loop_principal . . . . . . . . .        L Near         F0325h PRATICABIOSHARDWAREUFC_TEXT 
 
-praticaBiosHardwareUFC.asm: 1357 lines, 2 passes, 0 ms, 2 warnings, 1 errors
+praticaBiosHardwareUFC.asm: 1458 lines, 2 passes, 15 ms, 2 warnings, 1 errors
