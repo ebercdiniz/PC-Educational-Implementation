@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes'?>
 <WORKSPACE>
  <FRAME activewindow="0">
-  <PLACEMENT>2c0000000000000001000000ffffffffffffffffffffffffffffffff3c06000096030000b70d00005f070000</PLACEMENT>
+  <PLACEMENT>2c0000000000000001000000ffffffffffffffffffffffffffffffff04070000280400007f0e0000f1070000</PLACEMENT>
   <WINDOW type="default" module="ISIS">
-   <editor metric="0" gridmajor="25400000" mode="00000000" zoom="0" scale="76" flipped="0" gridminor="508000" gridmode="32" snapidx="2" snap="254000" xcursor="16" orgmode="0" snaprange="167105">
+   <editor metric="0" gridmajor="2540000" mode="00000005" zoom="0" scale="135" flipped="0" gridminor="254000" gridmode="32" snapidx="2" snap="254000" xcursor="32" orgmode="0" snaprange="127000">
     <world y1="-8890000" x1="-12700000" y2="8890000" x2="12700000"/>
-    <centre x="12655439" y="-8778596"/>
+    <centre x="-508000" y="-18288000"/>
     <origin x="0" y="0"/>
    </editor>
   </WINDOW>
@@ -19,24 +19,24 @@
   </editor>
  </MODULE>
  <MODULE name="ISIS">
-  <editor metric="0" gridmajor="25400000" mode="00000000" zoom="0" scale="76" flipped="0" gridminor="508000" gridmode="32" snapidx="2" snap="254000" xcursor="16" orgmode="0" snaprange="167105">
+  <editor metric="0" gridmajor="2540000" mode="00000005" zoom="0" scale="135" flipped="0" gridminor="254000" gridmode="32" snapidx="2" snap="254000" xcursor="32" orgmode="0" snaprange="127000">
    <world y1="-8890000" x1="-12700000" y2="8890000" x2="12700000"/>
-   <centre x="12655439" y="-8778596"/>
+   <centre x="-508000" y="-18288000"/>
    <origin x="0" y="0"/>
   </editor>
  </MODULE>
  <MODULE name="VSMDEBUG">
   <PWI>
-   <POPUP w="1049" x="1584" flags="00000003" y="1348" h="308" pid="0" iid="-1">
+   <POPUP w="1285" x="1786" flags="00008003" y="1112" h="369" pid="0" iid="-1">
     <PROPERTIES>
-     <ITEM name="Message Column Width">927</ITEM>
+     <ITEM name="Message Column Width">1163</ITEM>
      <ITEM name="ShowGrid">No</ITEM>
      <ITEM name="Source Column Width">100</ITEM>
      <ITEM name="Time Column Width">120</ITEM>
      <ITEM name="Version">100</ITEM>
     </PROPERTIES>
    </POPUP>
-   <POPUP w="350" x="1675" flags="00000033" y="1246" h="123" pid="1" iid="-1">
+   <POPUP w="350" x="1805" flags="00000033" y="1411" h="123" pid="1" iid="-1">
     <PROPERTIES>
      <ITEM name="Address Column Width">100</ITEM>
      <ITEM name="AutoResize">No</ITEM>
@@ -55,16 +55,16 @@
      <ITEM name="nItems">0</ITEM>
     </PROPERTIES>
    </POPUP>
-   <POPUP w="450" x="2032" flags="00000023" y="1145" h="250" pid="0" iid="16">
+   <POPUP w="450" x="1289" flags="00000023" y="983" h="250" pid="0" iid="16">
     <PROPERTIES>
      <ITEM name="AutoEcho">0</ITEM>
      <ITEM name="HexMode">0</ITEM>
     </PROPERTIES>
    </POPUP>
-   <POPUP w="40" x="2738" flags="00000009" y="1713" h="13" pid="2" iid="1">
+   <POPUP w="40" x="2831" flags="00000009" y="1724" h="13" pid="2" iid="1">
     <PROPERTIES/>
    </POPUP>
-   <POPUP w="16" x="3136" flags="0000000b" y="1822" h="6" pid="1" iid="3">
+   <POPUP w="16" x="3133" flags="0000000b" y="1779" h="390451571" pid="1" iid="3">
     <PROPERTIES>
      <ITEM name="DataType">2</ITEM>
      <ITEM name="DispChars">Yes</ITEM>
@@ -74,7 +74,7 @@
      <ITEM name="TopLineAddress">00000000</ITEM>
     </PROPERTIES>
    </POPUP>
-   <POPUP w="16" x="3137" flags="0000000b" y="1600" h="6" pid="1" iid="4">
+   <POPUP w="16" x="3126" flags="0000000b" y="1650" h="390451571" pid="1" iid="4">
     <PROPERTIES>
      <ITEM name="DataType">2</ITEM>
      <ITEM name="DispChars">Yes</ITEM>
@@ -84,27 +84,27 @@
      <ITEM name="TopLineAddress">00000000</ITEM>
     </PROPERTIES>
    </POPUP>
-   <POPUP w="17" x="1641" flags="00008009" y="1733" h="10" pid="1" iid="20">
+   <POPUP w="17" x="1611" flags="00000009" y="1746" h="10" pid="1" iid="20">
     <PROPERTIES/>
    </POPUP>
-   <POPUP w="16" x="2853" flags="0000000b" y="1426" h="7" pid="1" iid="32">
+   <POPUP w="16" x="2848" flags="0000000b" y="1424" h="0" pid="1" iid="32">
     <PROPERTIES>
      <ITEM name="DataType">2</ITEM>
      <ITEM name="DispChars">Yes</ITEM>
      <ITEM name="DispFormat">2</ITEM>
      <ITEM name="ShowChanges">Yes</ITEM>
      <ITEM name="ShowToolTips">Yes</ITEM>
-     <ITEM name="TopLineAddress">000037A0</ITEM>
+     <ITEM name="TopLineAddress">00000000</ITEM>
     </PROPERTIES>
    </POPUP>
-   <POPUP w="16" x="2855" flags="0000000b" y="1227" h="7" pid="1" iid="31">
+   <POPUP w="16" x="2851" flags="0000000b" y="1248" h="1" pid="1" iid="31">
     <PROPERTIES>
      <ITEM name="DataType">2</ITEM>
      <ITEM name="DispChars">Yes</ITEM>
      <ITEM name="DispFormat">2</ITEM>
      <ITEM name="ShowChanges">Yes</ITEM>
      <ITEM name="ShowToolTips">Yes</ITEM>
-     <ITEM name="TopLineAddress">000037A0</ITEM>
+     <ITEM name="TopLineAddress">00000000</ITEM>
     </PROPERTIES>
    </POPUP>
    <POPUP w="35" x="1724" flags="00000019" y="1638" h="8" pid="2" iid="30">
@@ -112,6 +112,66 @@
    </POPUP>
    <POPUP w="1384" x="1927" flags="00000001" y="74" h="877" pid="0" iid="37">
     <PROPERTIES/>
+   </POPUP>
+   <POPUP w="16" x="1806" flags="0000000b" y="1372" h="6" pid="1" iid="8">
+    <PROPERTIES>
+     <ITEM name="DataType">2</ITEM>
+     <ITEM name="DispChars">Yes</ITEM>
+     <ITEM name="DispFormat">2</ITEM>
+     <ITEM name="ShowChanges">Yes</ITEM>
+     <ITEM name="ShowToolTips">Yes</ITEM>
+     <ITEM name="TopLineAddress">00000000</ITEM>
+    </PROPERTIES>
+   </POPUP>
+   <POPUP w="16" x="1793" flags="0000000b" y="1502" h="5" pid="1" iid="11">
+    <PROPERTIES>
+     <ITEM name="DataType">2</ITEM>
+     <ITEM name="DispChars">Yes</ITEM>
+     <ITEM name="DispFormat">2</ITEM>
+     <ITEM name="ShowChanges">Yes</ITEM>
+     <ITEM name="ShowToolTips">Yes</ITEM>
+     <ITEM name="TopLineAddress">00000000</ITEM>
+    </PROPERTIES>
+   </POPUP>
+   <POPUP w="16" x="1546" flags="0000000a" y="1235" h="16" pid="1" iid="50">
+    <PROPERTIES>
+     <ITEM name="DataType">2</ITEM>
+     <ITEM name="DispChars">Yes</ITEM>
+     <ITEM name="DispFormat">2</ITEM>
+     <ITEM name="ShowChanges">Yes</ITEM>
+     <ITEM name="ShowToolTips">Yes</ITEM>
+     <ITEM name="TopLineAddress">00000000</ITEM>
+    </PROPERTIES>
+   </POPUP>
+   <POPUP w="16" x="1566" flags="0000000a" y="1255" h="16" pid="1" iid="57">
+    <PROPERTIES>
+     <ITEM name="DataType">2</ITEM>
+     <ITEM name="DispChars">Yes</ITEM>
+     <ITEM name="DispFormat">2</ITEM>
+     <ITEM name="ShowChanges">Yes</ITEM>
+     <ITEM name="ShowToolTips">Yes</ITEM>
+     <ITEM name="TopLineAddress">00000000</ITEM>
+    </PROPERTIES>
+   </POPUP>
+   <POPUP w="16" x="1586" flags="0000000a" y="1275" h="16" pid="1" iid="53">
+    <PROPERTIES>
+     <ITEM name="DataType">2</ITEM>
+     <ITEM name="DispChars">Yes</ITEM>
+     <ITEM name="DispFormat">2</ITEM>
+     <ITEM name="ShowChanges">Yes</ITEM>
+     <ITEM name="ShowToolTips">Yes</ITEM>
+     <ITEM name="TopLineAddress">00000000</ITEM>
+    </PROPERTIES>
+   </POPUP>
+   <POPUP w="16" x="1606" flags="0000000a" y="1295" h="16" pid="1" iid="60">
+    <PROPERTIES>
+     <ITEM name="DataType">2</ITEM>
+     <ITEM name="DispChars">Yes</ITEM>
+     <ITEM name="DispFormat">2</ITEM>
+     <ITEM name="ShowChanges">Yes</ITEM>
+     <ITEM name="ShowToolTips">Yes</ITEM>
+     <ITEM name="TopLineAddress">00000000</ITEM>
+    </PROPERTIES>
    </POPUP>
   </PWI>
  </MODULE>
