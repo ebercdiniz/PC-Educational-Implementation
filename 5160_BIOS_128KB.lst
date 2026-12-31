@@ -1,0 +1,2331 @@
+JWasm v2.11, Oct 20 2013
+5160_BIOS_128KB.asm
+                                ;---------------------------------------------
+                                ; Mapa de I/O
+                                ;
+                                ; 10h  8251 Data
+                                ; 12h  8251 Status/Control -> Usa o pino AD1 ao inves do AD0.
+                                ; 20h  8255
+                                ; 40h  8253 Counter 0
+                                ; 42h  8253 Counter 1
+                                ; 44h  8253 Counter 2
+                                ; 46h  8253 Command
+                                ; 80h  8259 Command INTA00
+                                ; 82h  8259 Data INTA01
+                                ;---------------------------------------------
+                                ; Mapa de Memória
+                                ; 00000h–003FFh	Interrupt Vector Table (IVT)
+                                ; 00400h–004FFh	BIOS Data Area (BDA)
+                                ; 00500h em diante RAM Convencional
+                                ; E0000h–FFFFFh	128 kB BIOS ROM
+                                ;---------------------------------------------
+
+
+                                .8086
+                                .model large
+
+                                .LIST
+
+                                ;------------------------------------------------------------------------
+                                ;	PORTAR A BIOS DO XT 5150 DE ABR 1983 PARA O NOSSO HARDWARE	:
+                                ;	AS ROTINAS DA BIOS SÃO SOMENTE INTERRUPÇÃO POR SOFTWARE  	:
+                                ;	AS MODIFICAÇÕES FEITAS SERÃO PARA ADEQUAR ESSA BIOS AO		:
+                                ;	NOSSO HARDWARE. ENDEREÇOS ABSOLUTOS DENTRO DO SEGMENTO		:
+                                ;	DE CÓDIGO VIOLAM A ESTRUTURA E O DESIGN DA BIOS SEGUNDO		:
+                                ;	A PRÓPRIA IBM							:
+                                ;------------------------------------------------------------------------
+
+                                ;----------------------------------------
+                                ;		PORTOS			:
+                                ;----------------------------------------
+                                ;PORT_A		EQU	60H		; 8255 PORT A ADDR SEM UTILIZACAO
+                                ;PORT_B		EQU	61H		; 8255 PORT B ADDR SEM UTILIZACAO
+                                ;PORT_C		EQU	62H		; 8255 PORT C ADDR SEM UTILIZACAO
+                                ;CMD_PORT	EQU	63H		; 8255 COMANDO SEM UTILIZACAO
+ = 80                           INTA00		EQU	80H		; 8259 COMANDO
+ = 82                           INTA01		EQU	82H		; 8259 DADOS
+ = 20                           EOI		EQU	20H
+ = 40                           TIMER		EQU	40H
+ = 46                           TIM_CTL 	EQU	46H		; 8253 TIMER CONTROLE
+ = 40                           TIMER0		EQU	40H		; 8253 CONTADOR 0
+ = 1                            TMINT		EQU	01		; TIMER 0 INTR RECVD MASK
+ = 8                            DMA08		EQU	08		; DMA STATUS REG PORT ADDR
+ = 0                            DMA		EQU	00		; DMA CHANNEL 0 ADDRESS REG PORT ADDR
+ = 540                          MAX_PERIOD	EQU	540H
+ = 410                          MIN_PERIOD	EQU	410H
+                                ;KBD_IN		EQU	60H		; TECLADO DATA IN ADDR PORT
+                                ;KBDINT		EQU	02		; TECLADO MASCARA INTR
+                                ;KB_DATA 	EQU	60H		; VARREDURA DO TECLADO CODIGO PORTA
+                                ;KB_CTL		EQU	61H		; BITS DE CONTROLE PARA TECLADO
+                                ; HARD DISK ATA - BLOCO DE COMANDO
+ = 100                          HF_PORT     EQU 0100H			; ENDEREÇO BASE PARA O BLOCO DE COMANDO(100h) E BLOCO DE CONTROLE(110h)
+ = 100                          HF_DATA     EQU HF_PORT+00H		; LEITURA DADOS ESCRITA DADOS
+ = 102                          HF_ERROR    EQU HF_PORT+02H		; LEITURA ERRO ESCRITA FEATURES
+ = 102                          HF_FEATURES EQU HF_PORT+02H		; LEITURA ERRO ESCRITA FEATURES
+ = 104                          HF_COUNT    EQU HF_PORT+04H		; LEITURA CONTADOR DE SETORES ESCRITA CONTADOR DE SETORES
+ = 106                          HF_LBA_LOW  EQU HF_PORT+06H		; LEITURA LBA BAIXO ESCRITA LBA BAIXO
+ = 108                          HF_LBA_MID  EQU HF_PORT+08H		; LEITURA LBA MEIO ESCRITA LBA MEIO
+ = 10A                          HF_LBA_HIGH EQU HF_PORT+0AH		; LEITURA LBA ALTO ESCRITA LBA ALTO
+ = 10C                          HF_DEVICE   EQU HF_PORT+0CH		; LEITURA DEVICE/HEAD ESCRITA DEVICE/HEAD
+ = 10E                          HF_STATUS   EQU HF_PORT+0EH		; LEITURA STATUS ESCRITA COMANDO
+ = 10E                          HF_COMMAND  EQU HF_PORT+0EH		; LEITURA STATUS ESCRITA COMANDO
+                                ;BLOCO DE CONTROLE
+ = 11C                          HF_CONTROL  EQU HF_PORT+1CH
+ = 11C                          HF_ALTSTAT  EQU HF_PORT+1CH
+
+                                ; MASCARAS DE REGISTRADORES DE STATUS
+
+ = 80                           HF_BUSY     EQU 10000000B
+ = 40                           HF_READY    EQU 01000000B
+ = 20                           HF_FAULT    EQU 00100000B
+ = 8                            HF_DRQ      EQU 00001000B
+ = 1                            HF_ERR      EQU 00000001B
+ = 2                            HF_NIEN     EQU 02h
+ = 4                            HF_SRST     EQU 04h
+
+
+                                ;---------------------------------------------
+                                ; ESCRITA ALEATÓRIA DO BUG DO PROTEUS
+                                ;---------------------------------------------
+
+ = FF00                         LIXEIRA EQU 0FF00h
+
+                                ESCRITA_ALEATORIA MACRO
+ >                                  MOV WORD PTR CS:[LIXEIRA],BX
+ >                              ENDM
+
+                                ;----------------------------------------
+                                ;	 LOCALIZAÇÃO DAS INTERRUPÇÕES	:
+                                ;----------------------------------------
+
+00000000                        ABS0	SEGMENT AT 0
+00000000                        STG_LOC0	LABEL	BYTE
+                                	ORG	2*4
+00000008                        NMI_PTR 	LABEL	WORD
+                                	ORG	5*4
+00000014                        INT5_PTR	LABEL	WORD
+                                	ORG	8*4
+00000020                        INT_ADDR	LABEL	WORD
+00000020                        INT_PTR 	LABEL	DWORD
+                                	ORG	10H*4
+00000040                        VIDEO_INT	LABEL	WORD
+                                	ORG	1DH*4
+00000074                        PARM_PTR	LABEL	DWORD		; POINTER TO VIDEO PARMS
+                                	ORG	18H*4
+00000060                        BASIC_PTR	LABEL	WORD		; ENTRY POINT FOR CASSETTE BASIC
+                                	ORG	01EH*4			; INTERRUPT 1EH
+00000078                        DISK_POINTER	LABEL	DWORD
+                                	ORG	01FH*4			; LOCATION OF POINTER
+0000007C                        EXT_PTR LABEL	DWORD			; POINTER TO EXTENSION
+                                	ORG	400H
+00000400                        DATA_AREA	LABEL	BYTE		; ABSOLUTE LOCATION OF DATA SEGMENT
+00000400                        DATA_WORD	LABEL	WORD
+                                	ORG	0500H
+00000500                        MFG_TEST_RTN	LABEL	FAR
+                                	ORG	7C00H
+00007C00                        BOOT_LOCN	LABEL	FAR
+
+ = 30                           UART_VECTOR      EQU 0Ch*4
+ = 0                            UART_OFFSET      EQU 0000h
+ = E000                         UART_SEGMENT     EQU 0E000h
+
+ = 48                           MEMORIA_VECTOR   EQU 12h*4
+ = 300                          MEMORIA_OFFSET   EQU 0300h
+ = E000                         MEMORIA_SEGMENT  EQU 0E000h
+
+ = 4C                           DISCO_VECTOR     EQU 13h*4
+ = 10                           DISCO_OFFSET     EQU 0010h
+ = E000                         DISCO_SEGMENT    EQU 0E000h
+
+ = 64                           BOOT_VECTOR      EQU 19h*4
+ = 200                          BOOT_OFFSET      EQU 0200h
+ = E000                         BOOT_SEGMENT     EQU 0E000h
+
+00007C00                        ABS0		ENDS
+
+                                ;------------------------------------------------
+                                ; STACK -- USED DURING INITIALIZATION ONLY	:
+                                ;------------------------------------------------
+
+00000000                        STACK	SEGMENT AT 30H
+00000000  000000000000000000    	DW	128 DUP(?)
+00000100                        TOS	LABEL	WORD
+00000100                        STACK	ENDS
+
+                                ;----------------------------------------
+                                ;	ROM BIOS DATA AREAS		:
+                                ;----------------------------------------
+ = 40                           BDA_SEGMENT        EQU 0040h
+ = 13                           MEMORY_SIZE_OFFSET EQU 0013h
+ = 413                          MEMORY_SIZE_ADDR   EQU BDA_SEGMENT*10h+MEMORY_SIZE_OFFSET
+ = 40                           RAM_KB             EQU 64
+
+00000000                        DATA	SEGMENT AT 40H
+00000000  0000000000000000      RS232_BASE	DW	4 DUP(?)	; ADDRESSES OF RS232 ADAPTERS
+00000008  0000000000000000      PRINTER_BASE	DW	4 DUP(?)	; ADDRESSES OF PRINTERS
+00000010  0000                  EQUIP_FLAG	DW	?		; INSTALLED HARDWARE
+00000012  00                    MFG_TST 	DB	?		; INITIALIZATION FLAG
+00000013  0000                  MEMORY_SIZE	DW	?		; MEMORY SIZE IN K BYTES
+
+
+                                ;O MONTADOR ORIGINAL DA IBM ACEITA QUE DOIS LABELS DE TABELAS
+                                ;REALOCAVEIS SEJA SOMADO (DATA_AREA[OFFSET MFG_ERR_FLAG] POR EX), 
+                                ;MAS O JWASM NÃO. ENTÃO DEVEMOS MODIFICAR MFG_ERR_FLAG DE DB PARA
+                                ;EQU
+                                ;MFG_ERR_FLAG	DB	?		; SCRATCHPAD FOR MANUFACTURING
+ = 15                           MFG_ERR_FLAG	EQU	15H		; SCRATCHPAD FOR MANUFACTURING
+
+00000015  00                    		DB	?		; ERROR CODES
+
+                                ;----------------------------------------
+                                ;	KEYBOARD DATA AREAS		:
+                                ;----------------------------------------
+
+00000016  00                    KB_FLAG 	DB	?
+
+                                ;----- SHIFT FLAG EQUATES WITHIN KB_FLAG
+
+ = 80                           INS_STATE	EQU	80H		; INSERT STATE IS ACTIVE
+ = 40                           CAPS_STATE	EQU	40H		; CAPS LOCK STATE HAS BEEN TOGGLED
+ = 20                           NUM_STATE	EQU	20H		; NUM LOCK STATE HAS BEEN TOGGLED
+ = 10                           SCROLL_STATE	EQU	10H		; SCROLL LOCK STATE HAS BEEN TOGGLED
+ = 8                            ALT_SHIFT	EQU	08H		; ALTERNATE SHIFT KEY DEPRESSED
+ = 4                            CTL_SHIFT	EQU	04H		; CONTROL SHIFT KEY DEPRESSED
+ = 2                            LEFT_SHIFT	EQU	02H		; LEFT SHIFT KEY DEPRESSED
+ = 1                            RIGHT_SHIFT	EQU	01H		; RIGHT SHIFT KEY DEPRESSED
+
+00000017  00                    KB_FLAG_1	DB	?		; SECOND BYTE OF KEYBOARD STATUS
+
+ = 80                           INS_SHIFT	EQU	80H		; INSERT KEY IS DEPRESSED
+ = 40                           CAPS_SHIFT	EQU	40H		; CAPS LOCK KEY IS DEPRESSED
+ = 20                           NUM_SHIFT	EQU	20H		; NUM LOCK KEY IS DEPRESSED
+ = 10                           SCROLL_SHIFT	EQU	10H		; SCROLL LOCK KEY IS DEPRESSED
+ = 8                            HOLD_STATE	EQU	08H		; SUSPEND KEY HAS BEEN TOGGLED
+
+00000018  00                    ALT_INPUT	DB	?		; STORAGE FOR ALTERNATE KEYPAD ENTRY
+00000019  0000                  BUFFER_HEAD	DW	?		; POINTER TO HEAD OF KEYBOARD BUFFER
+0000001B  0000                  BUFFER_TAIL	DW	?		; POINTER TO TAIL OF KEYBOARD BUFFER
+0000001D  000000000000000000    KB_BUFFER	DW	16 DUP(?)	; ROOM FOR 15 ENTRIES
+0000003D                        KB_BUFFER_END	LABEL	WORD
+
+                                ;------ HEAD = TAIL INDICATES THAT THE BUFFER IS EMPTY
+
+ = 45                           NUM_KEY 	EQU	69		; SCAN CODE FOR NUMBER LOCK
+ = 46                           SCROLL_KEY	EQU	70		; SCROLL LOCK KEY
+ = 38                           ALT_KEY 	EQU	56		; ALTERNATE SHIFT KEY SCAN CODE
+ = 1D                           CTL_KEY 	EQU	29		; SCAN CODE FOR CONTROL KEY
+ = 3A                           CAPS_KEY	EQU	58		; SCAN CODE FOR SHIFT LOCK
+ = 2A                           LEFT_KEY	EQU	42		; SCAN CODE FOR LEFT SHIFT
+ = 36                           RIGHT_KEY	EQU	54		; SCAN CODE FOR RIGHT SHIFT
+ = 52                           INS_KEY 	EQU	82		; SCAN CODE FOR INSERT KEY
+ = 53                           DEL_KEY 	EQU	83		; SCAN CODE FOR DELETE KEY
+
+                                ;----------------------------------------
+                                ;	POST DATA AREA			:
+                                ;----------------------------------------
+0000003D  0000                  IO_ROM_INIT	DW	?		; PNTR TO OPTIONAL I/O ROM INIT ROUTINE
+0000003F  0000                  IO_ROM_SEG	DW	?		; POINTER TO IO ROM SEGMENT
+                                ;O MONTADOR ORIGINAL DA IBM ACEITA QUE DOIS LABELS DE TABELAS
+                                ;REALOCAVEIS SEJA SOMADO(NOVAMENTE)
+ = 6B                           INTR_FLAG		EQU	06BH		; FLAG TO INDICATE AN INTERRUPT HAPPEND
+ = 41                           INTR_FLAG_OFFSET	EQU	041H		; FLAG TO INDICATE AN INTERRUPT HAPPEND
+
+
+                                ;----------------------------------------
+                                ;	TIMER DATA AREA 		:
+                                ;----------------------------------------
+00000041  0000                  TIMER_LOW	DW	?		; LOW WORD OF TIMER COUNT
+00000043  0000                  TIMER_HIGH	DW	?		; HIGH WORD OF TIMER COUNT
+00000045  00                    TIMER_OFL	DB	?		; TIMER HAS ROLLED OVER SINCE LAST READ
+                                ;COUNTS_SEC	EQU	18
+                                ;COUNTS_MIN	EQU	1092
+                                ;COUNTS_HOUR	EQU	65543
+                                ;COUNTS_DAY	EQU	1573040 = 1800B0H
+
+                                ;----------------------------------------
+                                ;	   SYSTEM DATA AREA		:
+                                ;----------------------------------------
+00000046  00                    BIOS_BREAK	DB	?		; BIT 7 = 1 IF BREAK KEY HAS BEEN HIT
+00000047  0000                  RESET_FLAG	DW	?		; WORD = 1234H IF KEYBOARD RESET UNDERWAY
+
+                                ;----------------------------------------
+                                ;	  FIXED DISK DATA AREA		:
+                                ; USANDO A MESMA SEÇÃO DO 5160 ADAPTADA :
+                                ; AO NOSSO HARDWARE.                    :
+                                ;----------------------------------------
+
+ = 800                          HD_CILINDROS     EQU 0800h
+ = 10                           HD_CABECAS       EQU 0010h
+ = 20                           HD_SETORES       EQU 0020h
+
+ = 400                          BIOS_CILINDROS     EQU 0400h
+ = 3FF                          BIOS_MAX_CILINDROS EQU BIOS_CILINDROS-1
+ = F                            BIOS_MAX_CABECAS   EQU HD_CABECAS-1
+ = 1                            BIOS_HD_CONTADOR   EQU 01h
+
+ = FFE0                         BIOS_HD_CX       EQU 0FFE0h
+ = F01                          BIOS_HD_DX       EQU 0F01h
+ = 74                           HD_STATUS_OFFSET EQU 0074h
+ = 474                          HD_STATUS_ADDR   EQU BDA_SEGMENT*10h+HD_STATUS_OFFSET
+
+                                ;--------------------------------------------------------
+                                ;	PRINTER AND RS232 TIME-OUT VARIABLES		:
+                                ;--------------------------------------------------------
+00000049  00000000              PRINT_TIM_OUT	DB	4 DUP(?)
+0000004D  00000000              RS232_TIM_OUT	DB	4 DUP(?)
+00000051                        DATA ENDS
+                                ;----------------------------------------
+                                ;	EXTRA DATA AREA 		:
+                                ;----------------------------------------
+00000000                        XXDATA	SEGMENT AT 50H
+00000000  00                    STATUS_BYTE	DB	?
+00000001                        XXDATA		ENDS
+
+
+                                .CODE
+
+
+
+
+                                ORG 0E0000h
+000E0000                        UART_INT:
+000E0000  E410                      IN AL,10h
+000E0002  E610                      OUT 10h,AL
+                                   ;finaliza a interrupcao	
+000E0004  B020                      MOV AL,20h          
+000E0006  E680                      OUT 80h,AL
+000E0008  CF                        IRET
+
+                                ORG 0E0010h
+
+000E0010                        INT_DISCO:
+                                  
+000E0010  55                        PUSH BP
+                                    ESCRITA_ALEATORIA
+000E0011  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0016  8BEC                      MOV BP,SP
+                                    ESCRITA_ALEATORIA
+000E0018  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E001D  53                        PUSH BX
+                                    ESCRITA_ALEATORIA
+000E001E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0023  51                        PUSH CX
+                                    ESCRITA_ALEATORIA
+000E0024  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0029  52                        PUSH DX
+                                    ESCRITA_ALEATORIA
+000E002A  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E002F  56                        PUSH SI
+                                    ESCRITA_ALEATORIA
+000E0030  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0035  57                        PUSH DI
+                                    ESCRITA_ALEATORIA
+000E0036  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E003B  06                        PUSH ES
+                                    ESCRITA_ALEATORIA
+000E003C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                    ; VALIDAR FUNCAO E PARAMETROS FUNÇÃO 02 (AH)
+
+                                    ; FUNCAO PARA SABER OS PARAMETROS DO DISCO
+
+000E0041  80FC00                    CMP AH,00h
+000E0044  7503E9B704                JE DISCO_RESET_BIOS
+
+000E0049  80FC01                    CMP AH,01h
+000E004C  7503E9AF05                JE DISCO_STATUS_BIOS
+
+000E0051  80FC08                    CMP AH,08h
+000E0054  7503E9A703                JE DISCO_PARAMETROS_BIOS
+
+000E0059  80FC02                    CMP AH,02h
+000E005C  7403E93F01                JNE DISCO_PARAM_INVALIDO
+
+000E0061  3C01                      CMP AL,01h
+000E0063  7303E93801                JB DISCO_PARAM_INVALIDO
+
+000E0068  3C20                      CMP AL,20h
+000E006A  7603E93101                JA DISCO_PARAM_INVALIDO
+
+000E006F  80FA80                    CMP DL,80h
+000E0072  7403E92901                JNE DISCO_PARAM_INVALIDO
+
+000E0077  80FE0F                    CMP DH,0Fh
+000E007A  7603E92101                JA  DISCO_PARAM_INVALIDO
+
+                                    ; PRESERVAR ENDERECO DE DESTINO
+
+000E007F  8BFB                      MOV DI,BX
+
+                                    ; INICIALIZAR CONTADORES DE SETORES
+
+000E0081  8AF8                      MOV BH,AL
+000E0083  B300                      MOV BL,00h
+
+                                    ; VALIDAR NUMERO DO SETOR INICIAL
+
+000E0085  8AC1                      MOV AL,CL
+000E0087  243F                      AND AL,3Fh
+
+000E0089  3C01                      CMP AL,01h
+000E008B  7303E91001                JB  DISCO_PARAM_INVALIDO
+
+000E0090  3C20                      CMP AL,20h
+000E0092  7603E90901                JA  DISCO_PARAM_INVALIDO
+
+                                    ; VERIFICAR O LIMITE DA TRILHA
+
+                                ;    ADD AL,BH
+                                ;    DEC AL
+
+                                ;    CMP AL,20h
+                                ;    JA DISCO_PARAM_INVALIDO
+
+                                    ; VERIFICAR O LIMITE DO SEGMENTO
+
+000E0097  8AE7                      MOV AH,BH
+000E0099  B000                      MOV AL,00h
+000E009B  D1E0                      SHL AX,1
+000E009D  48                        DEC AX
+000E009E  03C7                      ADD AX,DI
+
+000E00A0  7303E9FB00                JC DISCO_PARAM_INVALIDO
+
+                                    ; PRESERVAR NUMERO DA CABECA
+
+000E00A5  8AE6                      MOV AH,DH
+
+                                    ; AGUARDAR DISPOSITIVO ATA FICAR OCIOSO
+
+000E00A7  BA0E01                    MOV DX,HF_STATUS
+000E00AA  BEFFFF                    MOV SI,0FFFFh
+
+000E00AD                        DISCO_AGUARDAR_OCIOSO:
+
+000E00AD  EC                        IN AL,DX
+000E00AE  A888                      TEST AL,HF_BUSY+HF_DRQ
+000E00B0  7406                      JZ DISCO_SELECIONAR
+
+000E00B2  4E                        DEC SI
+000E00B3  75F8                      JNZ DISCO_AGUARDAR_OCIOSO
+000E00B5  E9ED00                    JMP DISCO_TEMPO_ESGOTADO
+
+
+000E00B8                        DISCO_SELECIONAR:
+
+
+                                    ; CONFIGURAR DISPOSITIVO MASTER E CABECA
+
+000E00B8  BA0C01                    MOV DX,HF_DEVICE
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00BB  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E00C0  8AC4                      MOV AL,AH
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00C2  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E00C7  0CA0                      OR  AL,0A0h
+000E00C9  EE                        OUT DX,AL
+
+                                    ; AGUARDAR A SELECAO DO DISPOSITIVO
+
+000E00CA  BA1C01                    MOV DX,HF_ALTSTAT
+000E00CD  EC                        IN AL,DX
+000E00CE  EC                        IN AL,DX
+000E00CF  EC                        IN AL,DX
+000E00D0  EC                        IN AL,DX
+
+                                    ; AGUARDAR O DISPOSITIVO SELECIONADO FICAR OCIOSO
+
+000E00D1  BA0E01                    MOV DX,HF_STATUS
+000E00D4  BEFFFF                    MOV SI,0FFFFh
+
+
+000E00D7                        DISCO_AGUARDAR_SELECAO:
+
+000E00D7  EC                        IN AL,DX
+000E00D8  A888                      TEST AL,HF_BUSY+HF_DRQ
+000E00DA  7406                      JZ DISCO_PARAMETROS
+
+000E00DC  4E                        DEC SI
+000E00DD  75F8                      JNZ DISCO_AGUARDAR_SELECAO
+000E00DF  E9C300                    JMP DISCO_TEMPO_ESGOTADO
+
+
+000E00E2                        DISCO_PARAMETROS:
+
+                                    ; NUMERO DE SETORES A SEREM LIDOS
+
+000E00E2  BA0401                    MOV DX,HF_COUNT
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00E5  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E00EA  8AC7                      MOV AL,BH
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00EC  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E00F1  EE                        OUT DX,AL
+
+                                    ; NUMERO DO SETOR
+
+000E00F2  BA0601                    MOV DX,HF_LBA_LOW
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00F5  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E00FA  8AC1                      MOV AL,CL
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E00FC  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0101  243F                      AND AL,3Fh
+000E0103  EE                        OUT DX,AL
+
+                                    ; BYTE BAIXO DO CILINDRO
+
+000E0104  BA0801                    MOV DX,HF_LBA_MID
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E0107  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E010C  8AC5                      MOV AL,CH
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E010E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0113  EE                        OUT DX,AL
+
+                                    ; BYTE ALTO DO CILINDRO
+
+000E0114  BA0A01                    MOV DX,HF_LBA_HIGH
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E0117  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E011C  8AC1                      MOV AL,CL
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E011E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0123  D0C0                      ROL AL,1
+000E0125  D0C0                      ROL AL,1
+000E0127  2403                      AND AL,03h
+000E0129  EE                        OUT DX,AL
+
+
+
+
+
+                                    ; EXECUTAR COMANDO DE LEITURA DE SETORES
+
+000E012A  BA0E01                    MOV DX,HF_COMMAND
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E012D  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0132  B020                      MOV AL,20h
+                                    ESCRITA_ALEATORIA    ; DUMMY WRITE
+000E0134  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0139  EE                        OUT DX,AL
+
+                                    ; AGUARDAR INICIO DO PROCESSAMENTO DO COMANDO
+
+000E013A  BA1C01                    MOV DX,HF_ALTSTAT
+000E013D  EC                        IN AL,DX
+000E013E  EC                        IN AL,DX
+000E013F  EC                        IN AL,DX
+000E0140  EC                        IN AL,DX
+
+000E0141  BA0E01                    MOV DX,HF_STATUS
+000E0144  BEFFFF                    MOV SI,0FFFFh
+
+
+000E0147                        DISCO_AGUARDAR_LEITURA:
+
+000E0147  EC                        IN AL,DX
+
+000E0148  A880                      TEST AL,HF_BUSY
+000E014A  7508                      JNZ DISCO_REPETIR_LEITURA
+
+000E014C  A821                      TEST AL,HF_ERR+HF_FAULT
+000E014E  755B                      JNZ DISCO_FALHA
+
+000E0150  A808                      TEST AL,HF_DRQ
+000E0152  7505                      JNZ DISCO_TRANSFERIR
+
+
+000E0154                        DISCO_REPETIR_LEITURA:
+
+000E0154  4E                        DEC SI
+000E0155  75F0                      JNZ DISCO_AGUARDAR_LEITURA
+000E0157  EB4C                      JMP DISCO_TEMPO_ESGOTADO
+
+
+000E0159                        DISCO_TRANSFERIR:
+
+                                    ; TRANSFERIR UM SETOR
+
+000E0159  FC                        CLD
+                                    ESCRITA_ALEATORIA
+000E015A  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E015F  BA0001                    MOV DX,HF_DATA
+                                    ESCRITA_ALEATORIA
+000E0162  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0167  B90001                    MOV CX,0100h
+
+
+000E016A                        DISCO_LER_DADOS:
+000E016A  ED                        IN AX,DX
+000E016B  AB                        STOSW
+000E016C  E2FC                      LOOP DISCO_LER_DADOS
+
+
+                                    ; ATUALIZAR CONTADORES DE SETORES
+
+000E016E  FEC3                      INC BL
+000E0170  FECF                      DEC BH
+
+                                    ; AGUARDAR ATUALIZACAO DO STATUS ATA
+
+000E0172  BA1C01                    MOV DX,HF_ALTSTAT
+000E0175  EC                        IN AL,DX
+000E0176  EC                        IN AL,DX
+000E0177  EC                        IN AL,DX
+000E0178  EC                        IN AL,DX
+
+000E0179  BA0E01                    MOV DX,HF_STATUS
+000E017C  BEFFFF                    MOV SI,0FFFFh
+
+
+                                    ; EXISTEM MAIS SETORES?
+
+000E017F  80FF00                    CMP BH,00h
+000E0182  75C3                      JNE DISCO_AGUARDAR_LEITURA
+
+000E0184                        DISCO_AGUARDAR_CONCLUSAO:
+
+000E0184  EC                        IN AL,DX
+000E0185  A880                      TEST AL,HF_BUSY
+000E0187  7508                      JNZ DISCO_REPETIR_VERIFICACAO
+
+000E0189  A821                      TEST AL,HF_ERR+HF_FAULT
+000E018B  751E                      JNZ DISCO_FALHA
+
+000E018D  A808                      TEST AL,HF_DRQ
+000E018F  7405                      JZ DISCO_SUCESSO
+
+
+000E0191                        DISCO_REPETIR_VERIFICACAO:
+
+000E0191  4E                        DEC SI
+000E0192  75F0                      JNZ DISCO_AGUARDAR_CONCLUSAO
+000E0194  EB0F                      JMP DISCO_TEMPO_ESGOTADO
+
+
+000E0196                        DISCO_SUCESSO:
+
+                                    ; AL = 01h: UM SETOR TRANSFERIDO
+                                    ; LIMPAR CF NA PILHA
+
+000E0196  B400                      MOV AH,00h
+000E0198  8AC3                      MOV AL,BL
+
+000E019A  836606FE                  AND WORD PTR [BP+6],0FFFEh
+000E019E  EB13                      JMP DISCO_RETORNO
+
+
+000E01A0                        DISCO_PARAM_INVALIDO:
+
+                                    ; CODIGO DE ERRO 01h: PARAMETRO INVALIDO
+
+000E01A0  B80001                    MOV AX,0100h
+000E01A3  EB0A                      JMP DISCO_RETORNO_ERRO
+
+
+000E01A5                        DISCO_TEMPO_ESGOTADO:
+
+                                    ; CODIGO DE ERRO 80h: TEMPO ESGOTADO
+
+000E01A5  B480                      MOV AH,80h
+000E01A7  8AC3                      MOV AL,BL
+
+000E01A9  EB04                      JMP DISCO_RETORNO_ERRO
+
+
+000E01AB                        DISCO_FALHA:
+
+                                    ; CODIGO DE ERRO 20h: FALHA DO CONTROLADOR
+000E01AB  B420                      MOV AH,20h
+000E01AD  8AC3                      MOV AL,BL
+
+000E01AF                        DISCO_RETORNO_ERRO:
+
+                                    ; ATIVAR CF NA PILHA PARA INDICAR ERRO
+
+000E01AF  834E0601                  OR WORD PTR [BP+6],0001h
+
+
+000E01B3                        DISCO_RETORNO:
+
+000E01B3  E98504                    JMP DISCO_GRAVAR_STATUS
+
+
+000E01B6                        DISCO_RESTAURAR_REGISTRADORES:
+
+                                    ; RESTAURAR REGISTRADORES
+
+000E01B6  07                        POP ES
+                                    ESCRITA_ALEATORIA
+000E01B7  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E01BC  5F                        POP DI
+                                    ESCRITA_ALEATORIA
+000E01BD  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E01C2  5E                        POP SI
+                                    ESCRITA_ALEATORIA
+000E01C3  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E01C8  5A                        POP DX
+                                    ESCRITA_ALEATORIA
+000E01C9  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E01CE  59                        POP CX
+                                    ESCRITA_ALEATORIA
+000E01CF  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E01D4  5B                        POP BX
+                                    ESCRITA_ALEATORIA
+000E01D5  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E01DA  5D                        POP BP
+                                    ESCRITA_ALEATORIA
+000E01DB  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E01E0  CF                        IRET
+
+                                ORG 0E0200h
+
+000E0200                        INT_BOOT:
+
+000E0200  FA                        CLI
+000E0201  FC                        CLD
+
+                                    ; INICIALIZAR A PILHA DO BOOTSTRAP
+
+000E0202  33C0                      XOR AX,AX
+                                    ESCRITA_ALEATORIA
+000E0204  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0209  8ED0                      MOV SS,AX
+000E020B  BC0070                    MOV SP,7000h
+                                    ESCRITA_ALEATORIA
+000E020E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0213  8ED8                      MOV DS,AX
+                                    ESCRITA_ALEATORIA
+000E0215  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E021A  8EC0                      MOV ES,AX
+                                    ESCRITA_ALEATORIA
+000E021C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                    ; CONFIGURAR ENDERECO DE DESTINO: 0000:7C00
+
+000E0221  BB007C                    MOV BX,7C00h
+                                    ESCRITA_ALEATORIA
+000E0224  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                    ; INT 13h - LER PRIMEIRO SETOR DO DISCO
+
+000E0229  B80102                    MOV AX,0201h
+                                    ESCRITA_ALEATORIA
+000E022C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0231  B90100                    MOV CX,0001h
+                                    ESCRITA_ALEATORIA
+000E0234  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0239  BA8000                    MOV DX,0080h
+                                    ESCRITA_ALEATORIA
+000E023C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0241  CD13                      INT 13h
+000E0243  7226                      JC BOOT_FALHA_LEITURA
+
+                                    ; VERIFICAR ASSINATURA DO SETOR DE BOOT
+
+000E0245  26813EFE7D55AA            CMP WORD PTR ES:[7DFEh],0AA55h
+000E024C  751F                      JNE BOOT_FALHA_ASSINATURA
+
+                                    ; TRANSFERIR EXECUCAO PARA 0000:7C00
+
+000E024E  B80000                    MOV AX,0000h
+                                    ESCRITA_ALEATORIA
+000E0251  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0256  50                        PUSH AX
+                                    ESCRITA_ALEATORIA
+000E0257  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E025C  B8007C                    MOV AX,7C00h
+                                    ESCRITA_ALEATORIA
+000E025F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000E0264  50                        PUSH AX
+                                    ESCRITA_ALEATORIA
+000E0265  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E026A  CB                        RETF
+
+000E026B                        BOOT_FALHA_LEITURA:
+
+000E026B  EBFE                      JMP $
+
+000E026D                        BOOT_FALHA_ASSINATURA:
+
+000E026D  EBFE                      JMP $
+
+                                ORG 0E0300h
+
+000E0300                        INT_MEMORIA:
+
+000E0300  1E                        PUSH DS
+                                    ESCRITA_ALEATORIA
+000E0301  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0306  B84000                    MOV AX,BDA_SEGMENT
+                                    ESCRITA_ALEATORIA
+000E0309  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E030E  8ED8                      MOV DS,AX
+                                    ESCRITA_ALEATORIA
+000E0310  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0315  A11300                    MOV AX,WORD PTR DS:[MEMORY_SIZE_OFFSET]
+                                    ESCRITA_ALEATORIA
+000E0318  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E031D  1F                        POP DS
+                                    ESCRITA_ALEATORIA
+000E031E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0323  CF                        IRET
+
+                                ORG 0E0400h
+
+000E0400                        DISCO_PARAMETROS_BIOS:
+
+                                    ; FUNCAO PARA SABER OS PARAMETROS DO DISCO
+                                    ; CABECAS, CILINDROS E SETORES 
+                                    ; CX => CH + CL[7:6] = CILINDROS (1023)
+                                    ;    => CL[5:0] = SETORES (32)	
+                                    ; DX => DH = NUMERO MAXIMO DE CABEÇAS
+                                    ;    => DL = QTDE DE HDS INSTALADOS
+
+000E0400  80FA80                    CMP DL,80h
+000E0403  7403E998FD                JNE DISCO_PARAM_INVALIDO
+
+000E0408  B9E0FF                    MOV CX,BIOS_HD_CX
+                                    ESCRITA_ALEATORIA
+000E040B  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0410  BA010F                    MOV DX,BIOS_HD_DX
+                                    ESCRITA_ALEATORIA
+000E0413  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                    ; MODIFICAR CX E DX SALVOS NA PILHA
+
+000E0418  894EFC                    MOV WORD PTR [BP-4],CX
+                                    ESCRITA_ALEATORIA
+000E041B  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0420  8956FA                    MOV WORD PTR [BP-6],DX
+                                    ESCRITA_ALEATORIA
+000E0423  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0428  B80000                    MOV AX,0000h
+                                    ESCRITA_ALEATORIA
+000E042B  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                    ; LIMPAR CF NOS FLAGS SALVOS
+
+000E0430  836606FE                  AND WORD PTR [BP+6],0FFFEh
+
+000E0434  E97CFD                    JMP DISCO_RETORNO
+
+                                ORG 0E0500h
+
+000E0500                        DISCO_RESET_BIOS:
+
+000E0500  80FA80                    CMP DL,80h
+000E0503  7403E998FC                JNE DISCO_PARAM_INVALIDO
+
+000E0508  BB0000                    MOV BX,0000h
+                                    ESCRITA_ALEATORIA
+000E050B  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                    ; ATIVAR SOFTWARE RESET
+
+000E0510  BA1C01                    MOV DX,HF_CONTROL
+                                    ESCRITA_ALEATORIA
+000E0513  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0518  B006                      MOV AL,HF_NIEN+HF_SRST
+                                    ESCRITA_ALEATORIA
+000E051A  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E051F  EE                        OUT DX,AL
+
+                                    ; MANTER SRST ATIVO
+
+000E0520  B91000                    MOV CX,0010h
+
+000E0523                        DISCO_RESET_ATRASO1:
+
+000E0523  E2FE                      LOOP DISCO_RESET_ATRASO1
+
+                                    ; DESATIVAR SOFTWARE RESET
+
+000E0525  B002                      MOV AL,HF_NIEN
+                                    ESCRITA_ALEATORIA
+000E0527  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E052C  EE                        OUT DX,AL
+
+                                    ; AGUARDAR RECUPERACAO DO DISPOSITIVO
+
+000E052D  B90004                    MOV CX,0400h
+
+000E0530                        DISCO_RESET_ATRASO2:
+
+000E0530  E2FE                      LOOP DISCO_RESET_ATRASO2
+
+000E0532  BA0E01                    MOV DX,HF_STATUS
+000E0535  BEFFFF                    MOV SI,0FFFFh
+
+000E0538                        DISCO_RESET_AGUARDAR:
+
+000E0538  EC                        IN AL,DX
+
+000E0539  A880                      TEST AL,HF_BUSY
+000E053B  750F                      JNZ DISCO_RESET_REPETIR
+
+000E053D  A820                      TEST AL,HF_FAULT
+000E053F  7403E967FC                JNZ DISCO_FALHA
+
+000E0544  A808                      TEST AL,HF_DRQ
+000E0546  7504                      JNZ DISCO_RESET_REPETIR
+
+000E0548  A840                      TEST AL,HF_READY
+000E054A  7506                      JNZ DISCO_RESET_DIAGNOSTICO
+
+000E054C                        DISCO_RESET_REPETIR:
+
+000E054C  4E                        DEC SI
+000E054D  75E9                      JNZ DISCO_RESET_AGUARDAR
+
+000E054F  E953FC                    JMP DISCO_TEMPO_ESGOTADO
+
+000E0552                        DISCO_RESET_DIAGNOSTICO:
+000E0552  BA0201                    MOV DX,HF_ERROR
+000E0555  EC                        IN AL,DX
+
+000E0556  3C01                      CMP AL,01h
+000E0558  7603E94EFC                JA DISCO_FALHA
+
+                                    ; RESTAURAR PARAMETROS CHS
+
+000E055D  BA0C01                    MOV DX,HF_DEVICE
+                                    ESCRITA_ALEATORIA
+000E0560  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0565  B0AF                      MOV AL,0A0h+BIOS_MAX_CABECAS
+                                    ESCRITA_ALEATORIA
+000E0567  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+
+000E056C  EE                        OUT DX,AL
+
+000E056D  BA1C01                    MOV DX,HF_ALTSTAT
+
+000E0570  EC                        IN AL,DX
+000E0571  EC                        IN AL,DX
+000E0572  EC                        IN AL,DX
+000E0573  EC                        IN AL,DX
+
+                                    ; RESTAURAR SETORES POR TRILHA
+
+000E0574  BA0401                    MOV DX,HF_COUNT
+                                    ESCRITA_ALEATORIA
+000E0577  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E057C  B020                      MOV AL,HD_SETORES
+                                    ESCRITA_ALEATORIA
+000E057E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0583  EE                        OUT DX,AL
+
+                                    ; COMANDO INITIALIZE DEVICE PARAMETERS
+
+000E0584  BA0E01                    MOV DX,HF_COMMAND
+                                    ESCRITA_ALEATORIA
+000E0587  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E058C  B091                      MOV AL,91h
+                                    ESCRITA_ALEATORIA
+000E058E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0593  EE                        OUT DX,AL
+
+000E0594  BA1C01                    MOV DX,HF_ALTSTAT
+
+000E0597  EC                        IN AL,DX
+000E0598  EC                        IN AL,DX
+000E0599  EC                        IN AL,DX
+000E059A  EC                        IN AL,DX
+
+000E059B  BA0E01                    MOV DX,HF_STATUS
+000E059E  BEFFFF                    MOV SI,0FFFFh
+
+000E05A1                        DISCO_RESET_AGUARDAR_CHS:
+
+000E05A1  EC                        IN AL,DX
+
+000E05A2  A880                      TEST AL,HF_BUSY
+000E05A4  7512                      JNZ DISCO_RESET_REPETIR_CHS
+
+000E05A6  A821                      TEST AL,HF_ERR+HF_FAULT
+000E05A8  7403E9FEFB                JNZ DISCO_FALHA
+
+000E05AD  A808                      TEST AL,HF_DRQ
+000E05AF  7507                      JNZ DISCO_RESET_REPETIR_CHS
+
+000E05B1  A840                      TEST AL,HF_READY
+000E05B3  7403E9DEFB                JNZ DISCO_SUCESSO
+
+000E05B8                        DISCO_RESET_REPETIR_CHS:
+
+000E05B8  4E                        DEC SI
+000E05B9  75E6                      JNZ DISCO_RESET_AGUARDAR_CHS
+
+000E05BB  E9E7FB                    JMP DISCO_TEMPO_ESGOTADO
+
+                                ORG 0E0600h
+
+000E0600                        DISCO_STATUS_BIOS:
+
+                                    ; INT 13h - AH = 01h
+                                    ; RETORNAR STATUS DA ULTIMA OPERACAO
+
+000E0600  80FA80                    CMP DL,80h
+000E0603  752C                      JNE DISCO_STATUS_INVALIDO
+
+000E0605  BE4000                    MOV SI,BDA_SEGMENT
+                                    ESCRITA_ALEATORIA
+000E0608  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E060D  8EC6                      MOV ES,SI
+                                    ESCRITA_ALEATORIA
+000E060F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0614  B80000                    MOV AX,0000h
+                                    ESCRITA_ALEATORIA
+000E0617  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E061C  268A267400                MOV AH,BYTE PTR ES:[HD_STATUS_OFFSET]
+                                    ESCRITA_ALEATORIA
+000E0621  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0626  0AE4                      OR AH,AH
+000E0628  750A                      JNZ DISCO_STATUS_ERRO
+
+                                    ; STATUS = 00h - LIMPAR CF
+
+000E062A  836606FE                  AND WORD PTR [BP+6],0FFFEh
+000E062E  E985FB                    JMP DISCO_RESTAURAR_REGISTRADORES
+
+
+000E0631                        DISCO_STATUS_INVALIDO:
+
+000E0631  B80001                    MOV AX,0100h
+
+
+000E0634                        DISCO_STATUS_ERRO:
+
+                                    ; STATUS DIFERENTE DE ZERO - ATIVAR CF
+
+000E0634  834E0601                  OR WORD PTR [BP+6],0001h
+000E0638  E97BFB                    JMP DISCO_RESTAURAR_REGISTRADORES
+
+
+000E063B                        DISCO_GRAVAR_STATUS:
+
+                                    ; PRESERVAR STATUS DA OPERACAO NA BDA
+
+000E063B  BE4000                    MOV SI,BDA_SEGMENT
+                                    ESCRITA_ALEATORIA
+000E063E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0643  8EC6                      MOV ES,SI
+                                    ESCRITA_ALEATORIA
+000E0645  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E064A  2688267400                MOV BYTE PTR ES:[HD_STATUS_OFFSET],AH
+                                    ESCRITA_ALEATORIA
+000E064F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000E0654  E95FFB                    JMP DISCO_RESTAURAR_REGISTRADORES
+
+
+                                ORG 0F0000h
+
+                                ;----------------------------------------
+                                ;	DATA DEFINITIONS		:
+                                ;----------------------------------------
+
+                                ;C1	DW	OFFSET	C11	; RETURN ADDRESS
+000F0000  DC00                  C1	DW	00DCh		; RETURN ADDRESS
+000F0002  90                    CHKSUM1	DB	090h     	; CHECKSUM F0000h-FFFFFh
+000F0003  FD                    CHKSUM2	DB	0FDh		; CHECKSUM E0000h-EFFFFh
+                                ;C2	DW	C24		; RETURN ADDRESS FOR DUMMY STACK
+
+
+000F0004                        init_bios:
+
+                                ;--------------------------------------------
+                                ; ROTINA PARA TESTAR TODA A RAM
+                                ;--------------------------------------------
+
+
+000F0004  90                        NOP
+000F0005  FA                        CLI
+
+000F0006  33C0                      XOR AX,AX
+000F0008  8ED8                      MOV DS,AX
+
+000F000A  B80010                    MOV AX,1000h
+000F000D  8EC0                      MOV ES,AX
+
+000F000F  33D2                      XOR DX,DX
+
+                                ;--------------------------------------------
+                                ; ESCREVER EM TODA A MEMORIA RAM - 128 KB
+                                ;--------------------------------------------
+
+000F0011                        RAM_ESCREVER:
+
+000F0011  33DB                      XOR BX,BX
+000F0013  B90080                    MOV CX,8000h
+
+000F0016                        RAM_LOOP_ESCRITA:
+
+000F0016  8BC3                      MOV AX,BX
+000F0018  33C2                      XOR AX,DX
+
+                                    ESCRITA_ALEATORIA
+000F001A  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F001F  8907                      MOV WORD PTR DS:[BX],AX
+
+000F0021  F7D0                      NOT AX
+
+                                    ESCRITA_ALEATORIA
+000F0023  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F0028  268907                    MOV WORD PTR ES:[BX],AX
+
+000F002B  83C302                    ADD BX,2
+000F002E  E2E6                      LOOP RAM_LOOP_ESCRITA
+
+                                ;--------------------------------------------
+                                ; LER E VERIFICAR TODA A MEMORIA RAM
+                                ;--------------------------------------------
+
+000F0030  33DB                      XOR BX,BX
+000F0032  B90080                    MOV CX,8000h
+
+000F0035                        RAM_LOOP_LEITURA:
+
+000F0035  8BC3                      MOV AX,BX
+000F0037  33C2                      XOR AX,DX
+
+                                    ESCRITA_ALEATORIA
+000F0039  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F003E  8B37                      MOV SI,WORD PTR DS:[BX]
+
+000F0040  3BF0                      CMP SI,AX
+000F0042  7522                      JNE RAM_FALHA_BANCO0
+
+000F0044  F7D0                      NOT AX
+
+                                    ESCRITA_ALEATORIA
+000F0046  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F004B  268B37                    MOV SI,WORD PTR ES:[BX]
+
+000F004E  3BF0                      CMP SI,AX
+000F0050  7519                      JNE RAM_FALHA_BANCO1
+
+000F0052  83C302                    ADD BX,2
+000F0055  E2DE                      LOOP RAM_LOOP_LEITURA
+
+                                ;--------------------------------------------
+                                ; INVERTER OS PADROES E REPETIR O TESTE
+                                ;--------------------------------------------
+
+000F0057  83FAFF                    CMP DX,0FFFFh
+000F005A  7405                      JE RAM_SUCESSO
+
+000F005C  BAFFFF                    MOV DX,0FFFFh
+000F005F  EBB0                      JMP RAM_ESCREVER
+
+                                ;--------------------------------------------
+                                ; RESULTADOS DO TESTE
+                                ;--------------------------------------------
+
+000F0061                        RAM_SUCESSO:
+000F0061  B8EFBE                    MOV AX,0BEEFh
+000F0064  EBFE                      JMP $
+
+000F0066                        RAM_FALHA_BANCO0:
+000F0066  BF0000                    MOV DI,0000h
+000F0069  EBFE                      JMP $
+
+000F006B                        RAM_FALHA_BANCO1:
+000F006B  BF0010                    MOV DI,1000h
+000F006E  EBFE                      JMP $
+
+000F0070                        init_8251:
+
+                                ;---------------------------------------------
+                                ; Parametrizar 8251
+                                ;---------------------------------------------
+                                    ; Resetar 8251
+                                    ;Bit	Name	Value	Meaning
+                                    ;D7	EH	0	Hunt mode disabled (sync mode only)
+                                    ;D6	IR	1	Internal Reset
+                                    ;D5	RTS	0	RTS inactive
+                                    ;D4	ER	0	Reset error flags disabled
+                                    ;D3	SBRK	0	Don't transmit BREAK
+                                    ;D2	RxE	0	Receiver disabled
+                                    ;D1	DTR	0	DTR inactive
+                                    ;D0	TxEN	0	Transmitter disabled
+000F0070  B000                      mov al,00h
+000F0072  E612                      out 12h,al
+000F0074  B000                      mov al,00h
+000F0076  E612                      out 12h,al
+000F0078  B000                      mov al,00h
+000F007A  E612                      out 12h,al
+000F007C  B040                      mov al,40h
+000F007E  E612                      out 12h,al
+
+                                    ; Datasheet do 8251A recomenda inclusao de wait states apos resetar.
+                                    ;mov cx,1000
+                                    ;delay:
+                                    ;    loop delay
+
+                                    ; 8-N-1 Baud 9600 para 5Mhz
+                                    ;D1 D0	Meaning
+                                    ;00	Synchronous
+                                    ;01	×1
+                                    ;10	×16
+                                    ;11	×64
+                                    ;D3 D2	Bits Character length
+                                    ;00	5 bits
+                                    ;01	6 bits
+                                    ;10	7 bits
+                                    ;11	8 bits
+                                    ;D4
+                                    ;Parity Enable
+                                    ;0
+                                    ;D5
+                                    ;Even/Odd parity (1/0)
+                                    ;X Don't care
+                                    ;D7-D6
+                                    ;Stop bits
+                                    ;01 -> 1 stop bit
+                                    ;10 -> 1.5 stop bits
+                                    ;11 -> 2 stop bits
+000F0080  B04E                      mov al,4eh
+000F0082  E612                      out 12h,al
+
+                                    ; Comando word
+000F0084  B015                      mov al,15h
+000F0086  E612                      out 12h,al
+
+                                    ;setando RxRDY para int24h
+000F0088  BE0000                    mov si,0000h
+000F008B  B80000                    mov ax, UART_OFFSET
+000F008E  894430                    mov [si+30h], ax
+000F0091  B800E0                    mov ax, UART_SEGMENT
+000F0094  894432                    mov [si+32h], ax
+
+
+                                ;    sti
+
+
+
+                                ;--------------------------------------------------------
+                                ;	8253 TIMER CHECKOUT				:
+                                ;DESCRIPTION						:
+                                ;	VERIFY THAT THE SYSTEM TIMER (0) DOESN'T COUNT  :
+                                ;	TOO FAST OR TOO SLOW.
+                                ; COMENTADO PARA POSTERIOR AVALIACAO			:
+                                ;--------------------------------------------------------
+000F0097                        D7:
+                                ;	MOV	DATA_AREA[OFFSET MFG_ERR_FLAG],02H
+                                					; <><><><><><><><><><><><><><><><>
+                                ;					; <><><>TIMER CHECKPOINT (2)<><><>
+                                ;	MOV	AL,0FEH 		; MASK ALL INTRS EXCEPT LVL 0
+                                ;	OUT	INTA01,AL		; WRITE THE 8259 IMR
+                                ;	MOV	AL,00010000B		; SEL TIM 0, LSB, MODE 0, BINARY
+                                ;	OUT	TIM_CTL,AL		; WRITE TIMER CONTROL MODE REG
+                                ;	MOV	CX,16H			; SET PGM LOOP CNT
+                                ;	MOV	AL,CL			; SET TIMER 0 CNT REG
+                                ;	OUT	TIMER0,AL		; WRITE TIMER 0 CNT REG
+
+
+                                ;--------------------------------------------------------
+                                ;	INICIALIZAR 8259 PIC				:
+                                ;--------------------------------------------------------
+000F0097                        C25:
+
+                                ;ICW1
+                                ;Bit  Valor  Descricao
+                                ;D4    1     Start Initialization - Vai configurar ICW4 na sequencia. O byte enviado agora é ICW1
+                                ;D3    0     0 Edge triggered / 1 Level triggered
+                                ;D2    0     Call address interval (ignored in 8086 mode) somente para 8080-8085.
+                                ;D1    1     Single PIC (Pula ICW3)
+                                ;D0    1     ICW4 will follow
+
+000F0097  B013                  mov al,13h
+000F0099  E680                  out INTA00,al
+
+                                ;ICW2
+                                ;Interrupt Vector Base (onde começa o vetor de interrupcao)
+                                ;IRQ0 → INT 20h
+                                ;IRQ1 → INT 21h
+                                ;IRQ2 → INT 22h
+                                ;...
+                                ;IRQ7 → INT 27h
+                                ;0x00 até 0x1F é reservado pela Intel (NMI, div por 0, etc...)
+                                ;0x20 a 0x27 e usado pelo MS-DOS e pela IBM (caso queiramos portar nosso computador pra esse OS)
+
+000F009B  B008                  mov al,08h
+000F009D  E682                  out INTA01,al
+
+                                ;ICW4
+                                ;Bit  Valor  Descricao
+                                ;D0     1    8086 mode 1 = 8086/8088 mode, 0 = 8080/8085 mode
+                                ;D1     0    Normal EOI Automatic End Of Interrupt
+                                ;D2     0    Master/slave when buffered disabled
+                                ;D3     0    Buffered mode disabled
+                                ;D4     0    Special Fully Nested Mode disabled
+
+000F009F  B001                  mov al,01h
+000F00A1  E682                  out INTA01,al
+
+
+                                ;OCW1(IMR)
+                                ;11101111b = FDh habilita so o serial (IRQ4); Compativel com MS-DOS
+
+000F00A3  B0EF                  mov al,0EFh
+000F00A5  E682                  out INTA01,al
+
+                                ;--------------------------------------------------------
+                                ;	8259 INTERRUPT CONTROLLER TEST			:
+                                ;DESCRIPTION						:
+                                ;	READ/WRITE THE INTERRUPT MASK REGISTER (IMR)	:
+                                ;	WITH ALL ONES AND ZEROES. ENABLE SYSTEM 	:
+                                ;	INTERRUPTS.  MASK DEVICE INTERRUPTS OFF. CHECK	:
+                                ;	FOR HOT INTERRUPTS (UNEXPECTED).		:
+                                ;--------------------------------------------------------
+                                	ASSUME	DS:ABS0
+000F00A7  1F                    C21:	POP	DS
+
+                                ;----- TEST THE IMR REGISTER
+
+000F00A8  C606150005            C21A:	MOV	DATA_AREA[OFFSET MFG_ERR_FLAG],05H
+                                					; <><><><><><><><><><><><>
+                                					; <><><>CHECKPOINT 5<><><>
+000F00AD  B000                  	MOV	AL,0			; SET IMR TO ZERO
+000F00AF  E682                  	OUT	INTA01,AL
+000F00B1  E482                  	IN	AL,INTA01		; READ IMR
+000F00B3  0AC0                  	OR	AL,AL			; IMR = 0?
+000F00B5  7521                  	JNZ	D6			; GO TO ERR ROUTINE IF NOT 0
+000F00B7                        C21B:
+000F00B7  B0FF                  	MOV	AL,0FFH 		; DISABLE DEVICE INTERRUPTS
+000F00B9  E682                  	OUT	INTA01,AL		; WRITE TO IMR
+000F00BB  E682                  	OUT	INTA01,AL		; REPETIDO POIS ESTRANHAMENTE O IMR NAO CONSEGUE SER SETADO NO PRIMEIRO OUT
+000F00BD  E482                  	IN	AL,INTA01		; READ IMR
+000F00BF  0401                  	ADD	AL,1			; ALL IMR BITS ON?
+000F00C1  7515                  	JNZ	D6			; NO - GO TO ERR ROUTINE
+
+
+
+                                ;----- CHECK FOR HOT INTERRUPTS
+
+                                ;----- INTERRUPTS ARE MASKED OFF.  CHECK THAT NO INTERRUPTS OCCUR
+
+000F00C3  A24100                	MOV	DATA_AREA[INTR_FLAG_OFFSET],AL	; CLEAR INTERRUPT FLAG
+000F00C6  FB                    	STI				; ENABLE EXTERNAL INTERRUPTS
+000F00C7  2BC9                  	SUB	CX,CX			; WAIT 1 SEC FOR ANY INTRS THAT
+000F00C9                        D4:
+000F00C9  E2FE                  	LOOP	D4			; MIGHT OCCUR
+000F00CB                        D5:
+000F00CB  E2FE                  	LOOP	D5
+000F00CD  803E410000            	CMP	DATA_AREA[INTR_FLAG_OFFSET],00H ; DID ANY INTERRUPTS OCCUR?
+000F00D2  B0EF                  	MOV	AL,0EFH			; ATIVANDO APENAS A INTERRUPCAO SERIAL (IRQ4)
+000F00D4  E682                  	OUT	INTA01,AL
+                                ;	JZ	D7			; NO - GO TO NEXT TEST
+000F00D6  7402                  	JZ	init_8253		; MODIFICADO. PULA PARA A CONFIGURACAO DO 8253
+000F00D8                        D6:
+                                ;COMENTANDO POIS NÃO FOI IMPLEMENTADO AINDA
+                                ;	MOV	SI,OFFSET E0		; DISPLAY 101 ERROR
+                                ;	CALL	E_MSG
+000F00D8  FA                    	CLI
+000F00D9  F4                    	HLT				; HALT THE SYSTEM
+
+                                ;--------------------------------------------------------
+                                ;	INICIALIZAR 8253 PIT				:
+                                ;--------------------------------------------------------
+000F00DA                        init_8253:
+
+                                ;Bits			Descrição
+                                ;D7–D6 (SC1:SC0)	Seleciona contador 0, 1 ou 2
+                                ;D5–D4 (RW1:RW0)	Seleciona byte baixo, byte alto, ou byte baixo seguido de byte alto ou comando de latch da contagem atual
+                                ;D3–D1 (M2:M0)		Seleciona o modo de contagem.
+                                ;D0 (BCD)		0 seleciona contador binário; 1 seleciona contador BCD.
+
+                                ; Configura Contador 2:
+                                ; Mode 3, binary, low byte followed by high byte
+
+000F00DA  B0B6                  MOV AL, 0B6H	  ; Contador 0 Modo 3(Onda quadrada), contador binário
+000F00DC  E646                  OUT 46H, AL       ; Word de Controle
+
+                                ;Carrega a contagem no Contador 2
+000F00DE  B00C                  MOV AL, 0CH      ; Byte baixo
+000F00E0  E644                  OUT 44H, AL
+
+000F00E2  B000                  MOV AL, 00H       ; Byte alto
+000F00E4  E644                  OUT 44H, AL
+
+
+
+000F00E6                        RESET	LABEL	FAR
+000F00E6  FA                    START:	CLI				; DISABLE INTERRUPTS
+000F00E7  B4D5                  	MOV	AH,0D5H 		; SET SF, CF, ZF, AND AF FLAGS ON
+000F00E9  9E                    	SAHF
+000F00EA  734C                  	JNC	ERR01			; GO TO ERR ROUTINE IF CF NOT SET
+000F00EC  754A                  	JNZ	ERR01			; GO TO ERR ROUTINE IF ZF NOT SET
+000F00EE  7B48                  	JNP	ERR01			; GO TO ERR ROUTINE IF PF NOT SET
+000F00F0  7946                  	JNS	ERR01			; GO TO ERR ROUTINE IF SF NOT SET
+000F00F2  9F                    	LAHF				; LOAD FLAG IMAGE TO AH
+000F00F3  B105                  	MOV	CL,5			; LOAD CNT REG WITH SHIFT CNT
+000F00F5  D2EC                  	SHR	AH,CL			; SHIFT AF INTO CARRY BIT POS
+000F00F7  733F                  	JNC	ERR01			; SO TO ERR ROUTINE IF AF NOT SET
+000F00F9  B040                  	MOV	AL,40H			; SET THE OF FLAG ON
+000F00FB  D0E0                  	SHL	AL,1			; SETUP FOR TESTING
+000F00FD  7139                  	JNO	ERR01			; GO TO ERR ROUTINE IF OF NOT SET
+000F00FF  32E4                  	XOR	AH,AH			; SET AH = 0
+000F0101  9E                    	SAHF				; CLEAR SF, CF, ZF, AND PF
+000F0102  7634                  	JBE	ERR01			; GO TO ERR ROUTINE IF CF ON
+                                					; OR TO TO ERR ROUTINE IF ZF ON
+000F0104  7832                  	JS	ERR01			; GO TO ERR ROUTINE IF SF ON
+000F0106  7A30                  	JP	ERR01			; GO TO ERR ROUTINE IF PF ON
+000F0108  9F                    	LAHF				; LOAD FLAG IMAGE TO AH
+000F0109  B105                  	MOV	CL,5			; LOAD CNT REG WITH SHIFT CNT
+000F010B  D2EC                  	SHR	AH,CL			; SHIFT AH INTO CARRY BIT POS
+000F010D  7229                  	JC	ERR01			; GO TO ERR ROUTINE IF ON
+000F010F  D0E4                  	SHL	AH,1			; CHECK THAT OF IS CLEAR
+000F0111  7025                  	JO	ERR01			; GO TO ERR ROUTINE IF ON
+
+                                ;----- READ/WRITE THE 8088 GENERAL AND SEGMENTATION REGISTERS
+                                ;      WITH ALL ONE'S AND ZEROES'S.
+
+000F0113  B8FFFF                	MOV	AX,0FFFFH		; SETUP ONE'S PATTERN IN AX
+000F0116  F9                    	STC
+000F0117  8ED8                  C8:	MOV	DS,AX			; WRITE PATTERN TO ALL REGS
+000F0119  8CDB                  	MOV	BX,DS
+000F011B  8EC3                  	MOV	ES,BX
+000F011D  8CC1                  	MOV	CX,ES
+000F011F  8ED1                  	MOV	SS,CX
+000F0121  8CD2                  	MOV	DX,SS
+000F0123  8BE2                  	MOV	SP,DX
+000F0125  8BEC                  	MOV	BP,SP
+000F0127  8BF5                  	MOV	SI,BP
+000F0129  8BFE                  	MOV	DI,SI
+000F012B  7307                  	JNC	C9			; TST1A
+000F012D  33C7                  	XOR	AX,DI			; PATTERN MAKE IT THRU ALL REGS
+000F012F  7507                  	JNZ	ERR01			; NO - GO TO ERR ROUTINE
+000F0131  F8                    	CLC
+000F0132  EBE3                  	JMP	C8
+000F0134                        C9:					; TST1A
+000F0134  0BC7                  	OR	AX,DI			; ZERO PATTERN MAKE IT THRU?
+000F0136  7401                  	JZ	C10			; YES - GO TO NEXT TEST
+000F0138  F4                    ERR01:	HLT				; HALT SYSTEM
+                                ;----------------------------------------
+                                ;	ROS CHECKSUM TEST I		:
+                                ;DESCRIPTION				:
+                                ;	A CHECKSUM IS DONE FOR THE 8K	:
+                                ;	ROS MODULE CONTAINING POD AND	:
+                                ;	BIOS.				:
+                                ;----------------------------------------
+000F0139                        C10:
+000F0139  8CC8                  	MOV	AX,CS			; SETUP SS SEG REG
+000F013B  8ED0                  	MOV	SS,AX
+000F013D  8ED8                  	MOV	DS,AX			; SET UP DATA SEG TO POINT TO
+                                					; ROM ADDRESS
+000F013F  FC                    	CLD				; SET DIRECTION FLAG TO INC.
+                                ;	ASSUME	SS:CODE
+000F0140  BB0000                	MOV	BX,00000H		; SETUP STARTING ROS ADDR
+                                ;	MOV	SP,OFFSET C1		; SETUP RETURN ADDRESS
+000F0143  BC0000                	MOV	SP,0000h		; SETUP RETURN ADDRESS C11. MAS APENAS APONTA PARA ONDE ESTÁ C11. SE 
+                                					; USASSE 00DBh O PONTO DA MEMÓRIA É QUE SERIA F00DBh, QUE TEM O OPCODE 
+                                					; 75EE (JNE	ERR01). ENTÃO O PROGRAMA APONTA PRA F75EE QUE NÃO TEM NADA
+                                					; E GERA ERRO
+
+000F0146  EB04                  	JMP	ROS_CHECKSUM
+000F0148  75EE                  C11:	JNE	ERR01			; HALT SYSTEM IF ERROR
+000F014A  EB5F                  	JMP	INIT_ATA
+
+                                ;--------------------------------------------------------
+                                ;	TIMER 1 FUNCTIONS OK. WRITE/READ THE CURRENT	:
+                                ;	ADDRESS AND WORD COUNT REGISTERS FOR ALL	:
+                                ;	CHANNELS.  INITIALIZE AND START DMA FOR MEMORY	:
+                                ;	REFRESH.					:
+                                ;--------------------------------------------------------
+                                ;----------------------------------------
+                                ;	ROS CHECKSUM SUBROUTINE 	:
+                                ;----------------------------------------
+000F014C                        ROS_CHECKSUM	PROC	NEAR		; NEXT_ROS_MODULE
+000F014C  B90000                	MOV	CX,0000h 		; NUMBER OF BYTES TO ADD. FAZER 64KBYTES DE RAM
+000F014F                        ROS_CHECKSUM_CNT:			; ENTRY FOR OPTIONAL ROS TEST
+000F014F  32C0                  	XOR	AL,AL
+000F0151                        C26:
+000F0151  0207                  	ADD	AL,DS:[BX]		;CHECA OS ÚLTIMOS 64KBYTES DA MEMORIA
+000F0153  43                    	INC	BX			; POINT TO NEXT BYTE
+000F0154  E2FB                  	LOOP	C26			; ADD ALL BYTES IN ROS MODULE
+000F0156  2E2A060200            	SUB	AL,CS:[0002h]		; CHECKSUM F0000-FFFFF É C1H. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
+000F015B  2E2A060200            	SUB	AL,CS:[0002h]		; COLOCADO PORQUE C1H ESTÁ CONTIDA EM F0002 (MESMO SEGMENTO).
+000F0160  0AC0                  	OR	AL,AL			; SUM = 0?
+000F0162  75D4                  	JNE	ERR01			; HALT SYSTEM IF ERROR
+
+000F0164  BB00E0                	MOV 	BX,0E000H		; APONTANDO DS PARA E0000H
+000F0167  8EDB                  	MOV 	DS,BX
+000F0169  BB0000                	MOV	BX,00000H		; SETUP STARTING ROS ADDR
+000F016C  B90000                	MOV	CX,0000h 		; NUMBER OF BYTES TO ADD. FAZER 64KBYTES DE RAM
+
+000F016F                        C26a:
+000F016F  0207                  	ADD	AL,DS:[BX]		;CHECA OS PRIMEIROS 64KBYTES DA MEMORIA
+000F0171  43                    	INC	BX			; POINT TO NEXT BYTE
+000F0172  E2FB                  	LOOP	C26a			; ADD ALL BYTES IN ROS MODULE
+000F0174  2E2A060300            	SUB	AL,CS:[0003h]		; CHECKSUM E0000-EFFFF É D4H. SE FOR DIFERENTE DISSO A EEPROM ESTÁ CORROMPIDA
+000F0179  0AC0                  	OR	AL,AL			; SUM = 0?
+
+                                ;	RET
+                                ; ESTRANHAMENTE RET NÃO ESTÁ GERANDO O OPCODE C3H DIRETAMENTE. LOGO COLOCAMOS 3CH DIRETO
+000F017B  C3                    	DB 0C3H
+
+000F017C                        ROS_CHECKSUM	ENDP
+
+
+                                ;----------------------------------------
+                                ;	MESSAGE AREA FOR POST		:
+                                ;----------------------------------------
+000F017C  3130310D0A            E0	DB	'101',13,10
+000F0181  203230310D0A          E1	DB	' 201',13,10
+000F0187  524F4D0D0A            F3A	DB	'ROM',13,10
+000F018C  313830310D0A          F3C	DB	'1801',13,10
+000F0192  5041522043484B320D    D1	DB	'PAR CHK2',13
+000F019B  5041522043484B310D    D2	DB	'PAR CHK1',13
+000F01A4  3F3F3F3F3F0D0A        D2A	DB	'?????',13,10
+
+                                ;--------------------------------------------------------------------------------
+                                ; ESTA SUBROTINA ESTÁ VOLTANDA A INICIAR A CONFIGURAÇÃO DO NOSSO ARMAZENAMENTO	;
+                                ; NÃO EXISTE NA XTBIOS.ASM ORIGINAL MAS UTILIZAMOS OS NOMES CONVENCIONADOS	;
+                                ; PELA IBM PARA DEFINIR AS VARIÁVEIS. COMO O HD É UM I/O AS VARIÁVEIS DE COMANDO;
+                                ; E CONTROLE ESTÃO NA SEÇÃO "PORTOS" NO INÍCIO DO CÓDIGO			;
+                                ;--------------------------------------------------------------------------------
+000F01AB                        INIT_ATA:
+
+                                    ; DESABILITAR INTERRUPCOES DO DISPOSITIVO ATA
+
+000F01AB  BA1C01                    MOV DX,HF_CONTROL
+000F01AE  B002                      MOV AL,02h
+000F01B0  EE                        OUT DX,AL
+
+000F01B1  BA0E01                    MOV DX,HF_STATUS
+
+000F01B4                        ATA_AGUARDAR:
+000F01B4  EC                        IN  AL,DX
+000F01B5  A888                      TEST AL,HF_BUSY+HF_DRQ
+000F01B7  75FB                      JNZ ATA_AGUARDAR
+
+                                    ; HD 1 E O MASTER (UNICO DISPOSITIVO)
+
+000F01B9  BA0C01                    MOV DX,HF_DEVICE
+000F01BC  B0A0                      MOV AL,0A0h
+000F01BE  EE                        OUT DX,AL
+
+                                    ; AGUARDAR A SELECAO DO DISPOSITIVO
+
+000F01BF  BA1C01                    MOV DX,HF_ALTSTAT
+000F01C2  EC                        IN AL,DX
+000F01C3  EC                        IN AL,DX
+000F01C4  EC                        IN AL,DX
+000F01C5  EC                        IN AL,DX
+
+000F01C6  BA0E01                    MOV DX,HF_STATUS
+
+000F01C9                        ATA_AGUARDAR_PRONTO:
+000F01C9  EC                        IN  AL,DX
+000F01CA  A888                      TEST AL,HF_BUSY+HF_DRQ
+000F01CC  75FB                      JNZ ATA_AGUARDAR_PRONTO
+
+000F01CE  A840                      TEST AL,HF_READY
+000F01D0  74F7                      JZ ATA_AGUARDAR_PRONTO
+
+
+                                ;------------------------------------------------
+                                ; IDENTIFICACAO DAS 256 PALAVRAS QUE DEFINEM     :
+                                ; AS CARACTERISTICAS DO DISCO RIGIDO             :
+                                ;------------------------------------------------
+
+000F01D2  BA0E01                    MOV DX,HF_COMMAND
+000F01D5  B0EC                      MOV AL,0ECh
+000F01D7  EE                        OUT DX,AL
+
+000F01D8  90                        NOP
+000F01D9  BA0E01                    MOV DX,HF_STATUS
+
+000F01DC                        ATA_AGUARDAR_IDENTIFICACAO:
+000F01DC  EC                        IN   AL,DX
+
+000F01DD  A880                      TEST AL,HF_BUSY
+000F01DF  75FB                      JNZ  ATA_AGUARDAR_IDENTIFICACAO
+
+000F01E1  A821                      TEST AL,HF_ERR+HF_FAULT
+000F01E3  7403E90F02                JNZ  ATA_PARAR_ERRO
+
+000F01E8  A808                      TEST AL,HF_DRQ
+000F01EA  74F0                      JZ   ATA_AGUARDAR_IDENTIFICACAO
+
+
+                                ;------------------------------------------------
+                                ; ARMAZENAR OS DADOS DE IDENTIFICACAO NA RAM     :
+                                ; ENDERECOS: 00500h-006FFh                      :
+                                ;------------------------------------------------
+
+000F01EC  B85000                    MOV AX,0050h
+000F01EF  8EC0                      MOV ES,AX
+000F01F1  33FF                      XOR DI,DI
+000F01F3  FC                        CLD
+
+000F01F4  BA0001                    MOV DX,HF_DATA
+000F01F7  B90001                    MOV CX,0100h
+
+000F01FA                        ATA_LER_IDENTIFICACAO:
+000F01FA  ED                        IN AX,DX
+000F01FB  AB                        STOSW
+000F01FC  E2FC                      LOOP ATA_LER_IDENTIFICACAO
+
+
+                                ;------------------------------------------------
+                                ; PREPARAR A LEITURA DO PRIMEIRO SETOR           :
+                                ;------------------------------------------------
+
+000F01FE                        ATA_LER_PRIMEIRO_SETOR:
+000F01FE  BA0E01                    MOV DX,HF_STATUS
+
+000F0201                        ATA_AGUARDAR_LEITURA_PRONTA:
+000F0201  EC                        IN   AL,DX
+
+000F0202  A880                      TEST AL,HF_BUSY
+000F0204  75FB                      JNZ  ATA_AGUARDAR_LEITURA_PRONTA
+
+000F0206  A821                      TEST AL,HF_ERR+HF_FAULT
+000F0208  7403E9EA01                JNZ  ATA_PARAR_ERRO
+
+000F020D  A808                      TEST AL,HF_DRQ
+000F020F  75F0                      JNZ  ATA_AGUARDAR_LEITURA_PRONTA
+
+000F0211  A840                      TEST AL,HF_READY
+000F0213  74EC                      JZ   ATA_AGUARDAR_LEITURA_PRONTA
+
+
+                                ;------------------------------------------------
+                                ; INICIALIZAR OS PARAMETROS CHS DO DISCO         :
+                                ;------------------------------------------------
+
+000F0215                        ATA_INICIALIZAR_CHS:
+
+                                    ; ATRASO TEMPORARIO PARA DEPURACAO
+
+000F0215  BB2000                    MOV BX,0020h
+000F0218  B9FF2F                    MOV CX,2FFFh
+
+000F021B                        ATA_ATRASO_DEPURACAO:
+000F021B  E2FE                      LOOP ATA_ATRASO_DEPURACAO
+
+                                    ; MASTER, CHS, CABECA MAXIMA = 15
+
+000F021D  BA0C01                    MOV DX,HF_DEVICE
+000F0220  B0AF                      MOV AL,0AFh
+000F0222  EE                        OUT DX,AL
+
+                                    ; AGUARDAR A SELECAO DO DISPOSITIVO
+
+000F0223  BA1C01                    MOV DX,HF_ALTSTAT
+000F0226  EC                        IN AL,DX
+000F0227  EC                        IN AL,DX
+000F0228  EC                        IN AL,DX
+000F0229  EC                        IN AL,DX
+
+                                    ; CONFIGURAR 32 SETORES POR TRILHA
+
+000F022A  BA0401                    MOV DX,HF_COUNT
+000F022D  B020                      MOV AL,20h
+000F022F  EE                        OUT DX,AL
+
+                                    ; INICIALIZAR PARAMETROS DO DISPOSITIVO
+
+000F0230  BA0E01                    MOV DX,HF_COMMAND
+000F0233  B091                      MOV AL,91h
+000F0235  EE                        OUT DX,AL
+
+                                    ; AGUARDAR PROCESSAMENTO DO COMANDO
+
+000F0236  BA1C01                    MOV DX,HF_ALTSTAT
+000F0239  EC                        IN AL,DX
+000F023A  EC                        IN AL,DX
+000F023B  EC                        IN AL,DX
+000F023C  EC                        IN AL,DX
+
+000F023D  BA0E01                    MOV DX,HF_STATUS
+
+000F0240                        ATA_AGUARDAR_INICIALIZACAO_CHS:
+
+000F0240  EC                        IN   AL,DX
+
+000F0241  A880                      TEST AL,HF_BUSY
+000F0243  75FB                      JNZ  ATA_AGUARDAR_INICIALIZACAO_CHS
+
+000F0245  A821                      TEST AL,HF_ERR+HF_FAULT
+000F0247  7403E9AB01                JNZ  ATA_PARAR_ERRO
+
+000F024C  A808                      TEST AL,HF_DRQ
+000F024E  75F0                      JNZ  ATA_AGUARDAR_INICIALIZACAO_CHS
+
+000F0250  A840                      TEST AL,HF_READY
+000F0252  74EC                      JZ   ATA_AGUARDAR_INICIALIZACAO_CHS
+
+
+                                ;------------------------------------------------
+                                ; CONFIGURAR A LEITURA DO PRIMEIRO SETOR         :
+                                ; CILINDRO = 0, CABECA = 0, SETOR = 1            :
+                                ;------------------------------------------------
+
+000F0254  BA0C01                    MOV DX,HF_DEVICE
+000F0257  B0A0                      MOV AL,0A0h
+000F0259  EE                        OUT DX,AL
+
+                                    ; AGUARDAR A SELECAO DO DISPOSITIVO
+
+000F025A  BA1C01                    MOV DX,HF_ALTSTAT
+000F025D  EC                        IN  AL,DX
+000F025E  EC                        IN  AL,DX
+000F025F  EC                        IN  AL,DX
+000F0260  EC                        IN  AL,DX
+
+                                    ; NUMERO DE SETORES A SEREM LIDOS
+
+000F0261  BA0401                    MOV DX,HF_COUNT
+000F0264  B001                      MOV AL,01h
+000F0266  EE                        OUT DX,AL
+
+                                    ; SELECIONAR SETOR 1
+
+000F0267  BA0601                    MOV DX,HF_LBA_LOW
+000F026A  B001                      MOV AL,01h
+000F026C  EE                        OUT DX,AL
+
+                                    ; SELECIONAR CILINDRO 0
+
+000F026D  BA0801                    MOV DX,HF_LBA_MID
+000F0270  B000                      MOV AL,00h
+000F0272  EE                        OUT DX,AL
+
+000F0273  BA0A01                    MOV DX,HF_LBA_HIGH
+000F0276  B000                      MOV AL,00h
+000F0278  EE                        OUT DX,AL
+
+000F0279  BA0801                    MOV DX,HF_LBA_MID
+
+                                    ; EXECUTAR COMANDO DE LEITURA DO SETOR
+
+000F027C  BA0E01                    MOV DX,HF_COMMAND
+000F027F  B020                      MOV AL,20h
+000F0281  EE                        OUT DX,AL
+
+                                    ; AGUARDAR INICIO DO PROCESSAMENTO DO COMANDO
+
+000F0282  BA1C01                    MOV DX,HF_ALTSTAT
+000F0285  EC                        IN  AL,DX
+000F0286  EC                        IN  AL,DX
+000F0287  EC                        IN  AL,DX
+000F0288  EC                        IN  AL,DX
+
+000F0289  BA0E01                    MOV DX,HF_STATUS
+
+000F028C                        ATA_AGUARDAR_LEITURA:
+000F028C  EC                        IN   AL,DX
+
+000F028D  A880                      TEST AL,HF_BUSY
+000F028F  75FB                      JNZ  ATA_AGUARDAR_LEITURA
+
+000F0291  A821                      TEST AL,HF_ERR+HF_FAULT
+000F0293  7403E95F01                JNZ  ATA_PARAR_ERRO
+
+000F0298  A808                      TEST AL,HF_DRQ
+000F029A  74F0                      JZ   ATA_AGUARDAR_LEITURA
+
+
+                                ;------------------------------------------------
+                                ; ARMAZENAR O PRIMEIRO SETOR NA RAM              :
+                                ; ENDERECOS: 07C00h-07DFFh                      :
+                                ;------------------------------------------------
+
+000F029C  B8C007                    MOV AX,07C0h
+000F029F  8EC0                      MOV ES,AX
+000F02A1  33FF                      XOR DI,DI
+000F02A3  FC                        CLD
+
+                                    ; TRANSFERIR 256 PALAVRAS (512 BYTES)
+
+000F02A4  BA0001                    MOV DX,HF_DATA
+000F02A7  B90001                    MOV CX,0100h
+
+000F02AA                        ATA_LER_DADOS:
+000F02AA  ED                        IN AX,DX
+000F02AB  AB                        STOSW
+000F02AC  E2FC                      LOOP ATA_LER_DADOS
+
+
+                                ;------------------------------------------------
+                                ; VERIFICAR A CONCLUSAO DO COMANDO DE LEITURA    :
+                                ;------------------------------------------------
+
+000F02AE  BA1C01                    MOV DX,HF_ALTSTAT
+000F02B1  EC                        IN  AL,DX
+000F02B2  EC                        IN  AL,DX
+000F02B3  EC                        IN  AL,DX
+000F02B4  EC                        IN  AL,DX
+
+000F02B5  BA0E01                    MOV DX,HF_STATUS
+
+000F02B8                        ATA_LEITURA_CONCLUIDA:
+000F02B8  EC                        IN   AL,DX
+
+000F02B9  A880                      TEST AL,HF_BUSY
+000F02BB  75FB                      JNZ  ATA_LEITURA_CONCLUIDA
+
+000F02BD  A821                      TEST AL,HF_ERR+HF_FAULT
+000F02BF  7403E93301                JNZ  ATA_PARAR_ERRO
+
+000F02C4  A808                      TEST AL,HF_DRQ
+000F02C6  75F0                      JNZ  ATA_LEITURA_CONCLUIDA
+
+
+                                ;------------------------------------------------
+                                ; VERIFICAR A ASSINATURA DO SETOR DE BOOT        :
+                                ;------------------------------------------------
+
+000F02C8  26813EFE0155AA            CMP WORD PTR ES:[01FEh],0AA55h
+000F02CF  7403E92001                JNE ERRO_BOOT
+
+
+                                ;------------------------------------------------
+                                ; INICIALIZAR A PILHA NA RAM                     :
+                                ;------------------------------------------------
+
+000F02D4  FA                        CLI
+
+000F02D5  B80001                    MOV AX,0100h
+000F02D8  8ED0                      MOV SS,AX
+000F02DA  BC0060                    MOV SP,6000h
+000F02DD  33C0                      XOR AX,AX	
+000F02DF  8ED8                      MOV DS,AX
+
+
+                                ;------------------------------------------------
+                                ; INICIALIZAR VETOR DA INTERRUPCAO INT 13h      :
+                                ; ENDERECO DO VETOR: 004Ch                      :
+                                ; ROTINA LOCALIZADA EM E000:0010h               :
+                                ;------------------------------------------------
+                                    ESCRITA_ALEATORIA
+000F02E1  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F02E6  BE0000                    MOV SI,0000h
+                                    ESCRITA_ALEATORIA
+000F02E9  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F02EE  B81000                    MOV AX,0010h
+                                    ESCRITA_ALEATORIA
+000F02F1  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F02F6  89444C                    MOV [SI+004Ch],AX
+                                    ESCRITA_ALEATORIA
+000F02F9  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F02FE  B800E0                    MOV AX,0E000h
+                                    ESCRITA_ALEATORIA
+000F0301  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F0306  89444E                    MOV [SI+004Eh],AX
+
+
+                                ;------------------------------------------------
+                                ; INICIALIZAR VETOR DA INTERRUPCAO INT 12h
+                                ; ENDERECO DO VETOR: 0048h
+                                ; ROTINA LOCALIZADA EM E000:0300h
+                                ;------------------------------------------------
+
+                                ; INICIALIZAR TAMANHO DA MEMORIA CONVENCIONAL
+                                ; BIOS DATA AREA - 0040:0013h
+
+000F0309  B84000                    MOV AX,RAM_KB
+                                    ESCRITA_ALEATORIA
+000F030C  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F0311  89841304                  MOV [SI+MEMORY_SIZE_ADDR],AX
+                                    ESCRITA_ALEATORIA
+000F0315  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                ; INICIALIZAR STATUS DO DISCO RIGIDO NA BDA
+
+000F031A  C684740400                MOV BYTE PTR [SI+HD_STATUS_ADDR],00h
+                                    ESCRITA_ALEATORIA
+000F031F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F0324  B80003                    MOV AX,MEMORIA_OFFSET
+                                    ESCRITA_ALEATORIA
+000F0327  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F032C  894448                    MOV [SI+MEMORIA_VECTOR],AX
+                                    ESCRITA_ALEATORIA
+000F032F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F0334  B800E0                    MOV AX,MEMORIA_SEGMENT
+                                    ESCRITA_ALEATORIA
+000F0337  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F033C  89444A                    MOV [SI+MEMORIA_VECTOR+2],AX
+                                    ESCRITA_ALEATORIA
+000F033F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                ;--------------------------------------------
+                                ; INICIALIZAR VETOR DA INTERRUPCAO INT 19h  :
+                                ; ENDERECO DO VETOR: 0064h		    :
+                                ; ROTINA LOCALIZADA EM E000:0200h	    :
+                                ;--------------------------------------------
+
+000F0344  B80002                   MOV AX,0200h
+                                   ESCRITA_ALEATORIA
+000F0347  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F034C  894464                   MOV [SI+0064h],AX
+                                   ESCRITA_ALEATORIA
+000F034F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F0354  B800E0                   MOV AX,0E000h
+                                   ESCRITA_ALEATORIA
+000F0357  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F035C  894466                   MOV [SI+0066h],AX
+                                   ESCRITA_ALEATORIA
+000F035F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+                                ; TESTE STAGE 8D.2 - RESET DO DISCO
+
+
+000F0364  B80000                MOV AX,0000h
+                                ESCRITA_ALEATORIA
+000F0367  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F036C  BA8000                MOV DX,0080h
+                                ESCRITA_ALEATORIA
+000F036F  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F0374  CD13                  INT 13h
+000F0376  7278                  JC FALHA_RESET
+
+000F0378  83F800                CMP AX,0000h
+000F037B  7573                  JNE FALHA_RESET
+
+                                ; REPETIR TESTE STAGE 8C APOS RESET
+
+000F037D  B87000                MOV AX,0070h
+000F0380  8EC0                  MOV ES,AX
+000F0382  BB0000                MOV BX,0000h
+
+000F0385  B80402                MOV AX,0204h
+000F0388  B91F00                MOV CX,001Fh
+000F038B  BA800F                MOV DX,0F80h
+
+                                ESCRITA_ALEATORIA
+000F038E  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+                                ESCRITA_ALEATORIA
+000F0393  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+
+000F0398  CD13                  INT 13h
+000F039A  7256                  JC FALHA_LEITURA_RESET
+
+000F039C  83F804                CMP AX,0004h
+000F039F  7551                  JNE FALHA_LEITURA_RESET
+
+000F03A1                        SUCESSO_STAGE8D2:
+
+                                 ; CONSULTAR STATUS APOS LEITURA BEM-SUCEDIDA
+
+000F03A1  B80001                    MOV AX,0100h
+                                    ESCRITA_ALEATORIA
+000F03A4  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F03A9  BA8000                    MOV DX,0080h
+                                    ESCRITA_ALEATORIA
+000F03AC  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F03B1  CD13                      INT 13h
+
+000F03B3  7239                      JC  FALHA_STAGE8D4
+000F03B5  83F800                    CMP AX,0000h
+000F03B8  7534                      JNE FALHA_STAGE8D4
+
+                                    ; PROVOCAR ERRO: SETOR ZERO INVALIDO
+
+000F03BA  B80102                    MOV AX,0201h
+                                    ESCRITA_ALEATORIA
+000F03BD  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F03C2  B90000                    MOV CX,0000h
+                                    ESCRITA_ALEATORIA
+000F03C5  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F03CA  BA8000                    MOV DX,0080h
+                                    ESCRITA_ALEATORIA
+000F03CD  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F03D2  CD13                      INT 13h
+
+000F03D4  7318                      JNC FALHA_STAGE8D4
+000F03D6  3D0001                    CMP AX,0100h
+000F03D9  7513                      JNE FALHA_STAGE8D4
+
+                                    ; CONSULTAR STATUS DA OPERACAO ANTERIOR
+
+000F03DB  B80001                    MOV AX,0100h
+                                    ESCRITA_ALEATORIA
+000F03DE  2E891E00FF         1      MOV WORD PTR CS:[LIXEIRA],BX
+000F03E3  CD13                      INT 13h
+
+000F03E5  7307                      JNC FALHA_STAGE8D4
+000F03E7  3D0001                    CMP AX,0100h
+000F03EA  7502                      JNE FALHA_STAGE8D4
+
+000F03EC                        SUCESSO_STAGE8D4:
+000F03EC  CD19                      INT 19h
+000F03EE                        FALHA_STAGE8D4:
+000F03EE  EBFE                      JMP $
+
+000F03F0                        FALHA_RESET:
+
+000F03F0  EBFE                      JMP $
+
+000F03F2                        FALHA_LEITURA_RESET:
+
+000F03F2  EBFE                      JMP $
+                                ;------------------------------------------------
+                                ; TRATAMENTO DE ERRO NA ASSINATURA DE BOOT       :
+                                ;------------------------------------------------
+000F03F4                        ERRO_BOOT:
+000F03F4  90                        NOP
+000F03F5  EBFD                      JMP ERRO_BOOT
+
+                                ;------------------------------------------------
+                                ; TRATAMENTO DE ERRO DO DISPOSITIVO ATA          :
+                                ;------------------------------------------------
+000F03F7                        ATA_PARAR_ERRO:
+                                    ; PRESERVAR REGISTRADOR DE ESTADO EM AH
+000F03F7  8AE0                      MOV AH,AL
+                                    ; LER REGISTRADOR DE ERRO EM AL
+000F03F9  BA0201                    MOV DX,HF_ERROR
+000F03FC  EC                        IN  AL,DX
+000F03FD  EBFE                      JMP $
+
+
+                                ;--------------------------------------------------------
+                                ;	VOLTA AO NOSSO CÓDIGO
+                                ;--------------------------------------------------------
+000F03FF                        INICIAR_CODIGO:
+000F03FF  B83000                	mov ax,0030h
+000F0402  8ED0                  	mov ss,ax			;localizacao do SS no 5160 0300h
+000F0404  B84000                	mov ax,0040h
+000F0407  8ED8                  	mov ds,ax			;localizacao do DS no 5160 0400h
+000F0409  BC0001                	mov sp,0100h
+000F040C  FB                    	STI				;ativa interrupcoes novamente
+
+000F040D                        loop_principal:
+000F040D  90                        nop
+000F040E  EBFD                      jmp     loop_principal
+
+
+                                org 0FFFF0h
+
+000FFFF0                        inicio:
+000FFFF0  B80000                	mov ax,0000h
+000FFFF3  8ED8                  	mov ds,ax
+000FFFF5  8ED0                  	mov ss,ax	
+000FFFF7  BB0001                	mov bx,0100h
+000FFFFA  EA00000000            	jmp far ptr init_bios
+
+                                end inicio
+
+
+Macros:
+
+                N a m e                 Type
+
+@CatStr  . . . . . . . . . . . .        Func
+@Environ . . . . . . . . . . . .        Func
+@InStr . . . . . . . . . . . . .        Func
+@SizeStr . . . . . . . . . . . .        Func
+@SubStr  . . . . . . . . . . . .        Func
+ESCRITA_ALEATORIA  . . . . . . .        Proc
+
+
+Segments and Groups:
+
+                N a m e                 Size     Length   Align   Combine Class
+
+ABS0 . . . . . . . . . . . . . .        16 Bit   7C00     Abs     Private ''
+DATA . . . . . . . . . . . . . .        16 Bit   0051     Abs     Private ''
+STACK  . . . . . . . . . . . . .        16 Bit   0100     Abs     Private ''
+XXDATA . . . . . . . . . . . . .        16 Bit   0001     Abs     Private ''
+_160_BIOS_128KB_TEXT . . . . . .        16 Bit   FFFFF     Word    Public  'CODE'
+DGROUP . . . . . . . . . . . . .        GROUP
+_DATA  . . . . . . . . . . . . .        16 Bit   0000     Word    Public  'DATA'
+
+
+Procedures, parameters and locals:
+
+                N a m e                 Type     Value    Segment  Length
+
+ROS_CHECKSUM . . . . . . . . . .        P Near   F014C     _160_BIOS_128KB_TEXT 0030 Public   
+  C26  . . . . . . . . . . . . .        L Near   F0151     _160_BIOS_128KB_TEXT
+  C26a . . . . . . . . . . . . .        L Near   F016F     _160_BIOS_128KB_TEXT
+  ROS_CHECKSUM_CNT . . . . . . .        L Near   F014F     _160_BIOS_128KB_TEXT
+
+
+Symbols:
+
+                N a m e                 Type       Value     Attr
+
+@CodeSize  . . . . . . . . . . .        Number             1h 
+@DataSize  . . . . . . . . . . .        Number             1h 
+@Interface . . . . . . . . . . .        Number             0h 
+@Model . . . . . . . . . . . . .        Number             5h 
+@code  . . . . . . . . . . . . .        Text   _160_BIOS_128KB_TEXT
+@data  . . . . . . . . . . . . .        Text   DGROUP
+@stack . . . . . . . . . . . . .        Text   DGROUP
+ALT_INPUT  . . . . . . . . . . .        Byte              18h DATA 
+ALT_KEY  . . . . . . . . . . . .        Number            38h 
+ALT_SHIFT  . . . . . . . . . . .        Number             8h 
+ATA_AGUARDAR . . . . . . . . . .        L Near         F01B4h _160_BIOS_128KB_TEXT 
+ATA_AGUARDAR_IDENTIFICACAO . . .        L Near         F01DCh _160_BIOS_128KB_TEXT 
+ATA_AGUARDAR_INICIALIZACAO_CHS .        L Near         F0240h _160_BIOS_128KB_TEXT 
+ATA_AGUARDAR_LEITURA . . . . . .        L Near         F028Ch _160_BIOS_128KB_TEXT 
+ATA_AGUARDAR_LEITURA_PRONTA  . .        L Near         F0201h _160_BIOS_128KB_TEXT 
+ATA_AGUARDAR_PRONTO  . . . . . .        L Near         F01C9h _160_BIOS_128KB_TEXT 
+ATA_ATRASO_DEPURACAO . . . . . .        L Near         F021Bh _160_BIOS_128KB_TEXT 
+ATA_INICIALIZAR_CHS  . . . . . .        L Near         F0215h _160_BIOS_128KB_TEXT 
+ATA_LEITURA_CONCLUIDA  . . . . .        L Near         F02B8h _160_BIOS_128KB_TEXT 
+ATA_LER_DADOS  . . . . . . . . .        L Near         F02AAh _160_BIOS_128KB_TEXT 
+ATA_LER_IDENTIFICACAO  . . . . .        L Near         F01FAh _160_BIOS_128KB_TEXT 
+ATA_LER_PRIMEIRO_SETOR . . . . .        L Near         F01FEh _160_BIOS_128KB_TEXT 
+ATA_PARAR_ERRO . . . . . . . . .        L Near         F03F7h _160_BIOS_128KB_TEXT 
+BASIC_PTR  . . . . . . . . . . .        Word              60h ABS0 
+BDA_SEGMENT  . . . . . . . . . .        Number            40h 
+BIOS_BREAK . . . . . . . . . . .        Byte              46h DATA 
+BIOS_CILINDROS . . . . . . . . .        Number           400h 
+BIOS_HD_CONTADOR . . . . . . . .        Number             1h 
+BIOS_HD_CX . . . . . . . . . . .        Number          FFE0h 
+BIOS_HD_DX . . . . . . . . . . .        Number           F01h 
+BIOS_MAX_CABECAS . . . . . . . .        Number             Fh 
+BIOS_MAX_CILINDROS . . . . . . .        Number           3FFh 
+BOOT_FALHA_ASSINATURA  . . . . .        L Near         E026Dh _160_BIOS_128KB_TEXT 
+BOOT_FALHA_LEITURA . . . . . . .        L Near         E026Bh _160_BIOS_128KB_TEXT 
+BOOT_LOCN  . . . . . . . . . . .        L Far           7C00h ABS0 
+BOOT_OFFSET  . . . . . . . . . .        Number           200h 
+BOOT_SEGMENT . . . . . . . . . .        Number          E000h 
+BOOT_VECTOR  . . . . . . . . . .        Number            64h 
+BUFFER_HEAD  . . . . . . . . . .        Word              19h DATA 
+BUFFER_TAIL  . . . . . . . . . .        Word              1Bh DATA 
+C1 . . . . . . . . . . . . . . .        Word           F0000h _160_BIOS_128KB_TEXT 
+C10  . . . . . . . . . . . . . .        L Near         F0139h _160_BIOS_128KB_TEXT 
+C11  . . . . . . . . . . . . . .        L Near         F0148h _160_BIOS_128KB_TEXT 
+C21  . . . . . . . . . . . . . .        L Near         F00A7h _160_BIOS_128KB_TEXT 
+C21A . . . . . . . . . . . . . .        L Near         F00A8h _160_BIOS_128KB_TEXT 
+C21B . . . . . . . . . . . . . .        L Near         F00B7h _160_BIOS_128KB_TEXT 
+C25  . . . . . . . . . . . . . .        L Near         F0097h _160_BIOS_128KB_TEXT 
+C8 . . . . . . . . . . . . . . .        L Near         F0117h _160_BIOS_128KB_TEXT 
+C9 . . . . . . . . . . . . . . .        L Near         F0134h _160_BIOS_128KB_TEXT 
+CAPS_KEY . . . . . . . . . . . .        Number            3Ah 
+CAPS_SHIFT . . . . . . . . . . .        Number            40h 
+CAPS_STATE . . . . . . . . . . .        Number            40h 
+CHKSUM1  . . . . . . . . . . . .        Byte           F0002h _160_BIOS_128KB_TEXT 
+CHKSUM2  . . . . . . . . . . . .        Byte           F0003h _160_BIOS_128KB_TEXT 
+CTL_KEY  . . . . . . . . . . . .        Number            1Dh 
+CTL_SHIFT  . . . . . . . . . . .        Number             4h 
+D1 . . . . . . . . . . . . . . .        Byte[9]        F0192h _160_BIOS_128KB_TEXT 
+D2 . . . . . . . . . . . . . . .        Byte[9]        F019Bh _160_BIOS_128KB_TEXT 
+D2A  . . . . . . . . . . . . . .        Byte[7]        F01A4h _160_BIOS_128KB_TEXT 
+D4 . . . . . . . . . . . . . . .        L Near         F00C9h _160_BIOS_128KB_TEXT 
+D5 . . . . . . . . . . . . . . .        L Near         F00CBh _160_BIOS_128KB_TEXT 
+D6 . . . . . . . . . . . . . . .        L Near         F00D8h _160_BIOS_128KB_TEXT 
+D7 . . . . . . . . . . . . . . .        L Near         F0097h _160_BIOS_128KB_TEXT 
+DATA_AREA  . . . . . . . . . . .        Byte             400h ABS0 
+DATA_WORD  . . . . . . . . . . .        Word             400h ABS0 
+DEL_KEY  . . . . . . . . . . . .        Number            53h 
+DISCO_AGUARDAR_CONCLUSAO . . . .        L Near         E0184h _160_BIOS_128KB_TEXT 
+DISCO_AGUARDAR_LEITURA . . . . .        L Near         E0147h _160_BIOS_128KB_TEXT 
+DISCO_AGUARDAR_OCIOSO  . . . . .        L Near         E00ADh _160_BIOS_128KB_TEXT 
+DISCO_AGUARDAR_SELECAO . . . . .        L Near         E00D7h _160_BIOS_128KB_TEXT 
+DISCO_FALHA  . . . . . . . . . .        L Near         E01ABh _160_BIOS_128KB_TEXT 
+DISCO_GRAVAR_STATUS  . . . . . .        L Near         E063Bh _160_BIOS_128KB_TEXT 
+DISCO_LER_DADOS  . . . . . . . .        L Near         E016Ah _160_BIOS_128KB_TEXT 
+DISCO_OFFSET . . . . . . . . . .        Number            10h 
+DISCO_PARAMETROS . . . . . . . .        L Near         E00E2h _160_BIOS_128KB_TEXT 
+DISCO_PARAMETROS_BIOS  . . . . .        L Near         E0400h _160_BIOS_128KB_TEXT 
+DISCO_PARAM_INVALIDO . . . . . .        L Near         E01A0h _160_BIOS_128KB_TEXT 
+DISCO_REPETIR_LEITURA  . . . . .        L Near         E0154h _160_BIOS_128KB_TEXT 
+DISCO_REPETIR_VERIFICACAO  . . .        L Near         E0191h _160_BIOS_128KB_TEXT 
+DISCO_RESET_AGUARDAR . . . . . .        L Near         E0538h _160_BIOS_128KB_TEXT 
+DISCO_RESET_AGUARDAR_CHS . . . .        L Near         E05A1h _160_BIOS_128KB_TEXT 
+DISCO_RESET_ATRASO1  . . . . . .        L Near         E0523h _160_BIOS_128KB_TEXT 
+DISCO_RESET_ATRASO2  . . . . . .        L Near         E0530h _160_BIOS_128KB_TEXT 
+DISCO_RESET_BIOS . . . . . . . .        L Near         E0500h _160_BIOS_128KB_TEXT 
+DISCO_RESET_DIAGNOSTICO  . . . .        L Near         E0552h _160_BIOS_128KB_TEXT 
+DISCO_RESET_REPETIR  . . . . . .        L Near         E054Ch _160_BIOS_128KB_TEXT 
+DISCO_RESET_REPETIR_CHS  . . . .        L Near         E05B8h _160_BIOS_128KB_TEXT 
+DISCO_RESTAURAR_REGISTRADORES  .        L Near         E01B6h _160_BIOS_128KB_TEXT 
+DISCO_RETORNO  . . . . . . . . .        L Near         E01B3h _160_BIOS_128KB_TEXT 
+DISCO_RETORNO_ERRO . . . . . . .        L Near         E01AFh _160_BIOS_128KB_TEXT 
+DISCO_SEGMENT  . . . . . . . . .        Number          E000h 
+DISCO_SELECIONAR . . . . . . . .        L Near         E00B8h _160_BIOS_128KB_TEXT 
+DISCO_STATUS_BIOS  . . . . . . .        L Near         E0600h _160_BIOS_128KB_TEXT 
+DISCO_STATUS_ERRO  . . . . . . .        L Near         E0634h _160_BIOS_128KB_TEXT 
+DISCO_STATUS_INVALIDO  . . . . .        L Near         E0631h _160_BIOS_128KB_TEXT 
+DISCO_SUCESSO  . . . . . . . . .        L Near         E0196h _160_BIOS_128KB_TEXT 
+DISCO_TEMPO_ESGOTADO . . . . . .        L Near         E01A5h _160_BIOS_128KB_TEXT 
+DISCO_TRANSFERIR . . . . . . . .        L Near         E0159h _160_BIOS_128KB_TEXT 
+DISCO_VECTOR . . . . . . . . . .        Number            4Ch 
+DISK_POINTER . . . . . . . . . .        DWord             78h ABS0 
+DMA  . . . . . . . . . . . . . .        Number             0h 
+DMA08  . . . . . . . . . . . . .        Number             8h 
+E0 . . . . . . . . . . . . . . .        Byte[5]        F017Ch _160_BIOS_128KB_TEXT 
+E1 . . . . . . . . . . . . . . .        Byte[6]        F0181h _160_BIOS_128KB_TEXT 
+EOI  . . . . . . . . . . . . . .        Number            20h 
+EQUIP_FLAG . . . . . . . . . . .        Word              10h DATA 
+ERR01  . . . . . . . . . . . . .        L Near         F0138h _160_BIOS_128KB_TEXT 
+ERRO_BOOT  . . . . . . . . . . .        L Near         F03F4h _160_BIOS_128KB_TEXT 
+EXT_PTR  . . . . . . . . . . . .        DWord             7Ch ABS0 
+F3A  . . . . . . . . . . . . . .        Byte[5]        F0187h _160_BIOS_128KB_TEXT 
+F3C  . . . . . . . . . . . . . .        Byte[6]        F018Ch _160_BIOS_128KB_TEXT 
+FALHA_LEITURA_RESET  . . . . . .        L Near         F03F2h _160_BIOS_128KB_TEXT 
+FALHA_RESET  . . . . . . . . . .        L Near         F03F0h _160_BIOS_128KB_TEXT 
+FALHA_STAGE8D4 . . . . . . . . .        L Near         F03EEh _160_BIOS_128KB_TEXT 
+HD_CABECAS . . . . . . . . . . .        Number            10h 
+HD_CILINDROS . . . . . . . . . .        Number           800h 
+HD_SETORES . . . . . . . . . . .        Number            20h 
+HD_STATUS_ADDR . . . . . . . . .        Number           474h 
+HD_STATUS_OFFSET . . . . . . . .        Number            74h 
+HF_ALTSTAT . . . . . . . . . . .        Number           11Ch 
+HF_BUSY  . . . . . . . . . . . .        Number            80h 
+HF_COMMAND . . . . . . . . . . .        Number           10Eh 
+HF_CONTROL . . . . . . . . . . .        Number           11Ch 
+HF_COUNT . . . . . . . . . . . .        Number           104h 
+HF_DATA  . . . . . . . . . . . .        Number           100h 
+HF_DEVICE  . . . . . . . . . . .        Number           10Ch 
+HF_DRQ . . . . . . . . . . . . .        Number             8h 
+HF_ERR . . . . . . . . . . . . .        Number             1h 
+HF_ERROR . . . . . . . . . . . .        Number           102h 
+HF_FAULT . . . . . . . . . . . .        Number            20h 
+HF_FEATURES  . . . . . . . . . .        Number           102h 
+HF_LBA_HIGH  . . . . . . . . . .        Number           10Ah 
+HF_LBA_LOW . . . . . . . . . . .        Number           106h 
+HF_LBA_MID . . . . . . . . . . .        Number           108h 
+HF_NIEN  . . . . . . . . . . . .        Number             2h 
+HF_PORT  . . . . . . . . . . . .        Number           100h 
+HF_READY . . . . . . . . . . . .        Number            40h 
+HF_SRST  . . . . . . . . . . . .        Number             4h 
+HF_STATUS  . . . . . . . . . . .        Number           10Eh 
+HOLD_STATE . . . . . . . . . . .        Number             8h 
+INICIAR_CODIGO . . . . . . . . .        L Near         F03FFh _160_BIOS_128KB_TEXT 
+INIT_ATA . . . . . . . . . . . .        L Near         F01ABh _160_BIOS_128KB_TEXT 
+INS_KEY  . . . . . . . . . . . .        Number            52h 
+INS_SHIFT  . . . . . . . . . . .        Number            80h 
+INS_STATE  . . . . . . . . . . .        Number            80h 
+INT5_PTR . . . . . . . . . . . .        Word              14h ABS0 
+INTA00 . . . . . . . . . . . . .        Number            80h 
+INTA01 . . . . . . . . . . . . .        Number            82h 
+INTR_FLAG  . . . . . . . . . . .        Number            6Bh 
+INTR_FLAG_OFFSET . . . . . . . .        Number            41h 
+INT_ADDR . . . . . . . . . . . .        Word              20h ABS0 
+INT_BOOT . . . . . . . . . . . .        L Near         E0200h _160_BIOS_128KB_TEXT 
+INT_DISCO  . . . . . . . . . . .        L Near         E0010h _160_BIOS_128KB_TEXT 
+INT_MEMORIA  . . . . . . . . . .        L Near         E0300h _160_BIOS_128KB_TEXT 
+INT_PTR  . . . . . . . . . . . .        DWord             20h ABS0 
+IO_ROM_INIT  . . . . . . . . . .        Word              3Dh DATA 
+IO_ROM_SEG . . . . . . . . . . .        Word              3Fh DATA 
+KB_BUFFER  . . . . . . . . . . .        Word[16]          1Dh DATA 
+KB_BUFFER_END  . . . . . . . . .        Word              3Dh DATA 
+KB_FLAG  . . . . . . . . . . . .        Byte              16h DATA 
+KB_FLAG_1  . . . . . . . . . . .        Byte              17h DATA 
+LEFT_KEY . . . . . . . . . . . .        Number            2Ah 
+LEFT_SHIFT . . . . . . . . . . .        Number             2h 
+LIXEIRA  . . . . . . . . . . . .        Number          FF00h 
+MAX_PERIOD . . . . . . . . . . .        Number           540h 
+MEMORIA_OFFSET . . . . . . . . .        Number           300h 
+MEMORIA_SEGMENT  . . . . . . . .        Number          E000h 
+MEMORIA_VECTOR . . . . . . . . .        Number            48h 
+MEMORY_SIZE  . . . . . . . . . .        Word              13h DATA 
+MEMORY_SIZE_ADDR . . . . . . . .        Number           413h 
+MEMORY_SIZE_OFFSET . . . . . . .        Number            13h 
+MFG_ERR_FLAG . . . . . . . . . .        Number            15h 
+MFG_TEST_RTN . . . . . . . . . .        L Far            500h ABS0 
+MFG_TST  . . . . . . . . . . . .        Byte              12h DATA 
+MIN_PERIOD . . . . . . . . . . .        Number           410h 
+NMI_PTR  . . . . . . . . . . . .        Word               8h ABS0 
+NUM_KEY  . . . . . . . . . . . .        Number            45h 
+NUM_SHIFT  . . . . . . . . . . .        Number            20h 
+NUM_STATE  . . . . . . . . . . .        Number            20h 
+PARM_PTR . . . . . . . . . . . .        DWord             74h ABS0 
+PRINTER_BASE . . . . . . . . . .        Word[4]            8h DATA 
+PRINT_TIM_OUT  . . . . . . . . .        Byte[4]           49h DATA 
+RAM_ESCREVER . . . . . . . . . .        L Near         F0011h _160_BIOS_128KB_TEXT 
+RAM_FALHA_BANCO0 . . . . . . . .        L Near         F0066h _160_BIOS_128KB_TEXT 
+RAM_FALHA_BANCO1 . . . . . . . .        L Near         F006Bh _160_BIOS_128KB_TEXT 
+RAM_KB . . . . . . . . . . . . .        Number            40h 
+RAM_LOOP_ESCRITA . . . . . . . .        L Near         F0016h _160_BIOS_128KB_TEXT 
+RAM_LOOP_LEITURA . . . . . . . .        L Near         F0035h _160_BIOS_128KB_TEXT 
+RAM_SUCESSO  . . . . . . . . . .        L Near         F0061h _160_BIOS_128KB_TEXT 
+RESET  . . . . . . . . . . . . .        L Far          F00E6h _160_BIOS_128KB_TEXT 
+RESET_FLAG . . . . . . . . . . .        Word              47h DATA 
+RIGHT_KEY  . . . . . . . . . . .        Number            36h 
+RIGHT_SHIFT  . . . . . . . . . .        Number             1h 
+RS232_BASE . . . . . . . . . . .        Word[4]            0h DATA 
+RS232_TIM_OUT  . . . . . . . . .        Byte[4]           4Dh DATA 
+SCROLL_KEY . . . . . . . . . . .        Number            46h 
+SCROLL_SHIFT . . . . . . . . . .        Number            10h 
+SCROLL_STATE . . . . . . . . . .        Number            10h 
+START  . . . . . . . . . . . . .        L Near         F00E6h _160_BIOS_128KB_TEXT 
+STATUS_BYTE  . . . . . . . . . .        Byte               0h XXDATA 
+STG_LOC0 . . . . . . . . . . . .        Byte               0h ABS0 
+SUCESSO_STAGE8D2 . . . . . . . .        L Near         F03A1h _160_BIOS_128KB_TEXT 
+SUCESSO_STAGE8D4 . . . . . . . .        L Near         F03ECh _160_BIOS_128KB_TEXT 
+TIMER  . . . . . . . . . . . . .        Number            40h 
+TIMER0 . . . . . . . . . . . . .        Number            40h 
+TIMER_HIGH . . . . . . . . . . .        Word              43h DATA 
+TIMER_LOW  . . . . . . . . . . .        Word              41h DATA 
+TIMER_OFL  . . . . . . . . . . .        Byte              45h DATA 
+TIM_CTL  . . . . . . . . . . . .        Number            46h 
+TMINT  . . . . . . . . . . . . .        Number             1h 
+TOS  . . . . . . . . . . . . . .        Word             100h STACK 
+UART_INT . . . . . . . . . . . .        L Near         E0000h _160_BIOS_128KB_TEXT 
+UART_OFFSET  . . . . . . . . . .        Number             0h 
+UART_SEGMENT . . . . . . . . . .        Number          E000h 
+UART_VECTOR  . . . . . . . . . .        Number            30h 
+VIDEO_INT  . . . . . . . . . . .        Word              40h ABS0 
+inicio . . . . . . . . . . . . .        L Near         FFFF0h _160_BIOS_128KB_TEXT Public 
+init_8251  . . . . . . . . . . .        L Near         F0070h _160_BIOS_128KB_TEXT 
+init_8253  . . . . . . . . . . .        L Near         F00DAh _160_BIOS_128KB_TEXT 
+init_bios  . . . . . . . . . . .        L Near         F0004h _160_BIOS_128KB_TEXT 
+loop_principal . . . . . . . . .        L Near         F040Dh _160_BIOS_128KB_TEXT 
+
+5160_BIOS_128KB.asm: 1967 lines, 3 passes, 0 ms, 1 warnings, 1 errors
